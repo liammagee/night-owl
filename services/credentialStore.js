@@ -9,6 +9,14 @@
 
 const path = require('path');
 const fs = require('fs');
+const { atomicWriteFile } = require('./fileWrites');
+
+function validateIdentifier(value) {
+    if (typeof value !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(value) || value.includes('__')) {
+        throw new TypeError('Credential identifier must contain 1-128 letters, digits, single underscores or hyphens.');
+    }
+    return value;
+}
 
 class CredentialStore {
     constructor() {
@@ -24,7 +32,7 @@ class CredentialStore {
             this.safeStorage = null;
         }
         this.baseDir = path.join(userDataPath, 'research-feed', 'credentials');
-        if (!fs.existsSync(this.baseDir)) fs.mkdirSync(this.baseDir, { recursive: true });
+        if (!fs.existsSync(this.baseDir)) fs.mkdirSync(this.baseDir, { recursive: true, mode: 0o700 });
     }
 
     isAvailable() {
@@ -56,8 +64,8 @@ class CredentialStore {
     }
 
     _filePath(sourceId, name) {
-        const safeSource = sourceId.replace(/[^a-zA-Z0-9_-]/g, '_');
-        const safeName = name.replace(/[^a-zA-Z0-9_-]/g, '_');
+        const safeSource = validateIdentifier(sourceId);
+        const safeName = validateIdentifier(name);
         return path.join(this.baseDir, `${safeSource}__${safeName}.bin`);
     }
 
@@ -66,16 +74,17 @@ class CredentialStore {
             throw new Error('Encryption is not available on this platform.');
         }
         const buf = this.safeStorage.encryptString(String(value));
-        await fs.promises.writeFile(this._filePath(sourceId, name), buf);
+        await atomicWriteFile(this._filePath(sourceId, name), buf, { mode: 0o600 });
     }
 
     async get(sourceId, name) {
         const fp = this._filePath(sourceId, name);
-        if (!fs.existsSync(fp)) return null;
         if (!this.safeStorage || !this.safeStorage.isEncryptionAvailable()) {
             return null;
         }
-        const buf = await fs.promises.readFile(fp);
+        let buf;
+        try { buf = await fs.promises.readFile(fp); }
+        catch (error) { if (error.code === 'ENOENT') return null; throw error; }
         try {
             return this.safeStorage.decryptString(buf);
         } catch (err) {
@@ -86,13 +95,14 @@ class CredentialStore {
 
     async delete(sourceId, name) {
         const fp = this._filePath(sourceId, name);
-        if (fs.existsSync(fp)) await fs.promises.unlink(fp);
+        try { await fs.promises.unlink(fp); }
+        catch (error) { if (error.code !== 'ENOENT') throw error; }
     }
 
     async list(sourceId) {
         if (!fs.existsSync(this.baseDir)) return [];
         const files = await fs.promises.readdir(this.baseDir);
-        const prefix = sourceId.replace(/[^a-zA-Z0-9_-]/g, '_') + '__';
+        const prefix = validateIdentifier(sourceId) + '__';
         return files
             .filter((f) => f.startsWith(prefix) && f.endsWith('.bin'))
             .map((f) => f.slice(prefix.length, -4));

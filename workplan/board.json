@@ -1,20 +1,20 @@
 {
-  "generated": "2026-11-21T22:42:07.204Z",
+  "generated": "2026-11-22T02:42:18.192Z",
   "counts": {
-    "total": 35,
+    "total": 36,
     "byStatus": {
-      "review": 2,
+      "review": 3,
       "done": 33
     },
     "byPriority": {
-      "P1": 17,
+      "P1": 18,
       "P0": 4,
       "P2": 13,
       "P3": 1
     },
     "byArea": {
       "presentation": 6,
-      "platform": 8,
+      "platform": 9,
       "preview": 3,
       "editor": 4,
       "testing": 3,
@@ -62,6 +62,25 @@
         "data-integrity",
         "search",
         "review"
+      ]
+    },
+    {
+      "id": "review-remaining-local-and-platform-gaps",
+      "title": "Review remaining local boundaries and platform verification gaps",
+      "status": "review",
+      "type": "bug",
+      "priority": "P1",
+      "area": "platform",
+      "owner": "codex",
+      "source": "systematic-review",
+      "evidence": "source-analysis",
+      "created": "2026-11-21",
+      "updated": "2026-11-21",
+      "verification": "Reproduce local defects, run focused regressions and release gate, and document platform/live-service checks separately.",
+      "tags": [
+        "review",
+        "lifecycle",
+        "packaging"
       ]
     },
     {

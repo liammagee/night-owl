@@ -736,6 +736,7 @@ var MarkdownPreziApp = function MarkdownPreziApp() {
     };
   }, []);
   var pendingContentSlideRef = useRef(null);
+  var contentRevisionRef = useRef(0);
   var zoomInteractionTimeoutRef = useRef(null);
   var zoomRef = useRef(zoom);
   var panRef = useRef(pan);
@@ -1543,7 +1544,10 @@ var MarkdownPreziApp = function MarkdownPreziApp() {
     // Initializing presentation component
 
     // Brief delay to allow content synchronization from editor
+    var revision = contentRevisionRef.current;
     var initTimeout = setTimeout(function () {
+      // A live update may arrive before the initial mount delay finishes.
+      if (revision !== contentRevisionRef.current) return;
       // Prefer the mount prop so a newly mounted component receives the current
       // document exactly once. The pending global remains a compatibility path
       // for older callers that do not supply a prop.
@@ -1825,6 +1829,7 @@ var MarkdownPreziApp = function MarkdownPreziApp() {
         // Parsing new content into slides
         var newSlides = parseMarkdown(newContent);
         var nextSlideIndex = Math.min(currentSlideRef.current, Math.max(0, newSlides.length - 1));
+        contentRevisionRef.current += 1;
         setSourceMarkdown(newContent);
         setSlides(newSlides);
         navigationRevisionRef.current += 1;
@@ -1897,6 +1902,7 @@ var MarkdownPreziApp = function MarkdownPreziApp() {
         }
         if (content) {
           var newSlides = parseMarkdown(content);
+          contentRevisionRef.current += 1;
           setSourceMarkdown(content);
           setSlides(newSlides);
           currentSlideRef.current = 0;

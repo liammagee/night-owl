@@ -7,8 +7,8 @@ const path = require('path');
 const fs = require('fs').promises;
 const crypto = require('crypto');
 
-const { getFeedStore } = require('../services/feedStore');
-const { getCredentialStore } = require('../services/credentialStore');
+const { FeedStore } = require('../services/feedStore');
+const { CredentialStore } = require('../services/credentialStore');
 const CitationService = require('../services/citationService');
 const { createRegistry } = require('../services/resourceLifecycle');
 const { createDebugLogger } = require('./logging');
@@ -51,22 +51,40 @@ let pollTimer = null;
 let pollLifecycle = null;
 let scoringInFlight = false;
 let registrationGeneration = 0;
+const sourceRequests = new Map();
+let initializationPromise = null;
 
 const POLL_TICK_MS = 60 * 1000;
 
-async function initializeServices(userDataPath) {
-    if (!store) {
-        store = getFeedStore();
-        await store.initialize(userDataPath);
-    }
-    if (!credentials) {
-        credentials = getCredentialStore();
-        await credentials.initialize(userDataPath);
-    }
-    if (!citationService) {
-        citationService = new CitationService();
-        await citationService.initialize(userDataPath);
-    }
+function initializeServices(userDataPath) {
+    if (initializationPromise) return initializationPromise;
+    const generation = registrationGeneration;
+    const nextStore = new FeedStore();
+    const nextCredentials = new CredentialStore();
+    const nextCitations = new CitationService();
+    const assertCurrent = () => {
+        if (generation !== registrationGeneration) throw new Error('Feed initialization cancelled');
+    };
+    const operation = (async () => {
+        try {
+            await nextStore.initialize(userDataPath);
+            assertCurrent();
+            await nextCredentials.initialize(userDataPath);
+            assertCurrent();
+            await nextCitations.initialize(userDataPath);
+            assertCurrent();
+            store = nextStore;
+            credentials = nextCredentials;
+            citationService = nextCitations;
+        } catch (error) {
+            nextStore.close();
+            nextCitations.close?.();
+            throw error;
+        }
+    })();
+    initializationPromise = operation;
+    operation.catch(() => { if (initializationPromise === operation) initializationPromise = null; });
+    return operation;
 }
 
 function emit(channel, payload) {
@@ -124,60 +142,74 @@ async function scoreUnscoredBatch() {
         depsRef.tutorBridge.getAvailableProviders().length === 0) {
         return { skipped: 'no-ai-provider' };
     }
-    const draft = await readDraftContext();
-    if (!draft) return { skipped: 'no-current-file' };
-    const ctxHash = buildContextHash(draft.content);
-    const items = await store.listUnscored({ contextHash: ctxHash, limit: 20 });
-    if (items.length === 0) return { scored: 0 };
-
-    const compactItems = items.map((i) => ({
-        id: i.id,
-        title: i.title,
-        author: i.author,
-        summary: (i.summary || '').slice(0, 300)
-    }));
-
-    const userMessage = [
-        '=== CURRENT DRAFT (excerpt) ===',
-        `File: ${path.basename(draft.filePath)}`,
-        draft.content,
-        '',
-        '=== FEED ITEMS TO SCORE ===',
-        JSON.stringify(compactItems, null, 2),
-        '',
-        'Return ONLY the JSON array described in the system prompt.'
-    ].join('\n');
-
-    scoringInFlight = true;
+    const ticket = Symbol('feed-scoring');
+    scoringInFlight = ticket;
+    const generation = registrationGeneration;
+    const targetStore = store;
+    const bridge = depsRef.tutorBridge;
+    const isCurrent = () => generation === registrationGeneration && store === targetStore;
     try {
-        const response = await depsRef.tutorBridge.sendMessage(userMessage, {
+        const draft = await readDraftContext();
+        if (!isCurrent()) return { skipped: 'disposed' };
+        if (!draft) return { skipped: 'no-current-file' };
+        const ctxHash = buildContextHash(draft.content);
+        const items = await targetStore.listUnscored({ contextHash: ctxHash, limit: 20 });
+        if (!isCurrent()) return { skipped: 'disposed' };
+        if (items.length === 0) return { scored: 0 };
+
+        const compactItems = items.map((i) => ({
+            id: i.id,
+            title: i.title,
+            author: i.author,
+            summary: (i.summary || '').slice(0, 300)
+        }));
+
+        const userMessage = [
+            '=== CURRENT DRAFT (excerpt) ===',
+            `File: ${path.basename(draft.filePath)}`,
+            draft.content,
+            '',
+            '=== FEED ITEMS TO SCORE ===',
+            JSON.stringify(compactItems, null, 2),
+            '',
+            'Return ONLY the JSON array described in the system prompt.'
+        ].join('\n');
+
+        const response = await bridge.sendMessage(userMessage, {
             systemPrompt: SCORING_SYSTEM_PROMPT,
             temperature: 0.2,
             maxTokens: 1500
         });
+        if (!isCurrent()) return { skipped: 'disposed' };
         const text = typeof response === 'string' ? response : (response?.content || response?.text || '');
         const match = text.match(/\[[\s\S]*\]/);
         if (!match) return { scored: 0, error: 'no-json-found' };
         const scored = JSON.parse(match[0]);
+        if (!Array.isArray(scored)) return { scored: 0, error: 'invalid-score-array' };
+        const remainingIds = new Set(items.map(item => Number(item.id)));
         let n = 0;
         for (const r of scored) {
+            if (!isCurrent()) return { skipped: 'disposed' };
+            if (!r || typeof r !== 'object') continue;
             const id = Number(r.id);
             const s = Number(r.score);
-            if (!Number.isFinite(id) || !Number.isFinite(s)) continue;
-            await store.setRelevance(id, {
+            if (!Number.isInteger(id) || !remainingIds.has(id) || !Number.isFinite(s)) continue;
+            remainingIds.delete(id);
+            await targetStore.setRelevance(id, {
                 score: Math.max(0, Math.min(10, s)),
-                reason: r.reason || null,
+                reason: typeof r.reason === 'string' ? r.reason : null,
                 contextHash: ctxHash
             });
             n++;
         }
+        if (!isCurrent()) return { skipped: 'disposed' };
         emit('feed:scored', { count: n });
         return { scored: n };
     } catch (err) {
         debug('scoring failed:', err.message);
         return { scored: 0, error: err.message };
     } finally {
-        scoringInFlight = false;
+        if (scoringInFlight === ticket) scoringInFlight = false;
     }
 }
 
@@ -191,34 +223,53 @@ async function fetchSource(source) {
     return result;
 }
 
-async function pollSource(source) {
-    try {
-        const { items } = await fetchSource(source);
-        const { inserted } = await store.insertItems(source.id, items || []);
-        await store.recordSourceFetch(source.id, null);
-        if (inserted > 0) emit('feed:items', { sourceId: source.id, inserted });
-        return { sourceId: source.id, inserted, total: (items || []).length };
-    } catch (err) {
-        const msg = err.code === 'X_NEEDS_LOGIN' ? 'x.com session not logged in' : err.message;
-        await store.recordSourceFetch(source.id, msg);
-        emit('feed:source-error', { sourceId: source.id, message: msg, code: err.code || null });
-        return { sourceId: source.id, error: msg };
-    }
+function pollSource(source) {
+    if (sourceRequests.has(source.id)) return sourceRequests.get(source.id);
+    const generation = registrationGeneration;
+    const targetStore = store;
+    const isCurrent = () => generation === registrationGeneration && store === targetStore;
+    const operation = (async () => {
+        try {
+            const { items } = await fetchSource(source);
+            if (!isCurrent()) return { sourceId: source.id, skipped: 'disposed' };
+            const { inserted } = await targetStore.insertItems(source.id, items || []);
+            if (!isCurrent()) return { sourceId: source.id, skipped: 'disposed' };
+            await targetStore.recordSourceFetch(source.id, null);
+            if (isCurrent() && inserted > 0) emit('feed:items', { sourceId: source.id, inserted });
+            return { sourceId: source.id, inserted, total: (items || []).length };
+        } catch (err) {
+            if (!isCurrent()) return { sourceId: source.id, skipped: 'disposed' };
+            const msg = err.code === 'X_NEEDS_LOGIN' ? 'x.com session not logged in' : err.message;
+            await targetStore.recordSourceFetch(source.id, msg);
+            if (isCurrent()) emit('feed:source-error', { sourceId: source.id, message: msg, code: err.code || null });
+            return { sourceId: source.id, error: msg };
+        }
+    })();
+    sourceRequests.set(source.id, operation);
+    const release = () => { if (sourceRequests.get(source.id) === operation) sourceRequests.delete(source.id); };
+    operation.then(release, release);
+    return operation;
 }
 
 async function pollDueSources() {
-    const sources = await store.listSources();
+    const generation = registrationGeneration;
+    const targetStore = store;
+    if (!targetStore) return;
+    const sources = await targetStore.listSources();
+    if (generation !== registrationGeneration || store !== targetStore) return;
     const now = Date.now();
     const due = sources.filter((s) => {
-        if (!s.enabled) return false;
+        if (!s.enabled || s.type === 'chromeTabs') return false;
         if (!s.lastFetchedAt) return true;
         return now - new Date(s.lastFetchedAt).getTime() >= s.intervalMs;
     });
     if (due.length === 0) return;
     for (const source of due) {
+        if (generation !== registrationGeneration || store !== targetStore) return;
         await pollSource(source);
     }
     // Kick off async relevance scoring (don't block).
+    if (generation !== registrationGeneration || store !== targetStore) return;
     scoreUnscoredBatch().catch(() => {});
 }
 
@@ -409,6 +460,7 @@ function register(deps) {
         startPollLoop();
         debug('services ready, polling started');
     }).catch((err) => {
+        if (generation !== registrationGeneration) return;
         console.error('[FeedHandlers] init failed:', err);
     });
 
@@ -570,6 +622,8 @@ function register(deps) {
 
 function cleanup() {
     registrationGeneration += 1;
+    sourceRequests.clear();
+    initializationPromise = null;
     stopPollLoop();
     if (store) store.close();
     if (citationService && typeof citationService.close === 'function') citationService.close();
@@ -586,6 +640,8 @@ module.exports = {
     cleanup,
     getDiagnostics,
     __testHooks: {
+        pollDueSources,
+        pollSource,
         startPollLoop,
         stopPollLoop,
         setStore(value) {

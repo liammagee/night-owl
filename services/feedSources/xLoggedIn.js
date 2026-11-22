@@ -75,26 +75,30 @@ function ensurePollWindow() {
     return pollWindow;
 }
 
-async function loadAndWait(win, url) {
+function loadAndWait(win, url) {
     return new Promise((resolve, reject) => {
-        const cleanup = () => {
+        let settled = false;
+        const finish = (error) => {
+            if (settled) return;
+            settled = true;
             win.webContents.removeListener('did-finish-load', onLoad);
             win.webContents.removeListener('did-fail-load', onFail);
+            win.removeListener('closed', onClosed);
             clearTimeout(timer);
+            if (error) reject(error); else resolve();
         };
-        const onLoad = () => { cleanup(); resolve(); };
-        const onFail = (_e, code, desc) => {
-            if (code === -3) return; // user-aborted
-            cleanup();
-            reject(new Error(`x.com load failed: ${desc} (${code})`));
+        const onLoad = () => finish();
+        const onFail = (_e, code, desc, _url, isMainFrame) => {
+            if (isMainFrame === false || code === -3) return;
+            finish(new Error(`x.com load failed: ${desc} (${code})`));
         };
-        const timer = setTimeout(() => {
-            cleanup();
-            reject(new Error('x.com load timeout'));
-        }, POLL_TIMEOUT_MS);
+        const onClosed = () => finish(new Error('x.com window closed during navigation'));
+        const timer = setTimeout(() => finish(new Error('x.com load timeout')), POLL_TIMEOUT_MS);
         win.webContents.once('did-finish-load', onLoad);
-        win.webContents.once('did-fail-load', onFail);
-        win.loadURL(url);
+        win.webContents.on('did-fail-load', onFail);
+        win.once('closed', onClosed);
+        try { Promise.resolve(win.loadURL(url)).catch(finish); }
+        catch (error) { finish(error); }
     });
 }
 
@@ -201,7 +205,7 @@ async function openLoginWindow() {
         }
     });
     visibleLoginWindow.on('closed', () => { visibleLoginWindow = null; });
-    visibleLoginWindow.loadURL(LOGIN_URL);
+    await visibleLoginWindow.loadURL(LOGIN_URL);
 }
 
 async function getStatus() {
@@ -235,4 +239,4 @@ async function clearSession() {
     }
 }
 
-module.exports = { fetch, openLoginWindow, getStatus, clearSession, SESSION_PARTITION };
+module.exports = { fetch, openLoginWindow, getStatus, clearSession, SESSION_PARTITION, __testHooks: { loadAndWait } };

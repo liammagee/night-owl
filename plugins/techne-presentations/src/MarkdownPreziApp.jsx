@@ -420,6 +420,7 @@ const MarkdownPreziApp = ({ markdown = '', onPresentationError = null } = {}) =>
     };
   }, []);
   const pendingContentSlideRef = useRef(null);
+  const contentRevisionRef = useRef(0);
   const zoomInteractionTimeoutRef = useRef(null);
   const zoomRef = useRef(zoom);
   const panRef = useRef(pan);
@@ -1355,7 +1356,10 @@ Note: You can press 'N' to toggle these speaker notes on/off during presentation
     // Initializing presentation component
     
     // Brief delay to allow content synchronization from editor
+    const revision = contentRevisionRef.current;
     const initTimeout = setTimeout(() => {
+      // A live update may arrive before the initial mount delay finishes.
+      if (revision !== contentRevisionRef.current) return;
       // Prefer the mount prop so a newly mounted component receives the current
       // document exactly once. The pending global remains a compatibility path
       // for older callers that do not supply a prop.
@@ -1601,6 +1605,7 @@ Note: You can press 'N' to toggle these speaker notes on/off during presentation
           Math.max(0, newSlides.length - 1)
         );
         
+        contentRevisionRef.current += 1;
         setSourceMarkdown(newContent);
         setSlides(newSlides);
         navigationRevisionRef.current += 1;
@@ -1662,6 +1667,7 @@ Note: You can press 'N' to toggle these speaker notes on/off during presentation
         }
         if (content) {
           const newSlides = parseMarkdown(content);
+          contentRevisionRef.current += 1;
           setSourceMarkdown(content);
           setSlides(newSlides);
           currentSlideRef.current = 0;

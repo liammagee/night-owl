@@ -94,3 +94,30 @@ test('@required authoring navigation wins over pending content reconciliation', 
   }, deck);
   await expect(appPage.locator('[data-current-slide="true"]')).toHaveAttribute('data-slide-index', '1');
 });
+
+test('@required newer deck content wins over delayed mount initialization', async ({ appPage }) => {
+  await appPage.evaluate(async markdown => {
+    window.switchToMode('editor');
+    await window.openFileInEditor('/virtual-workspace/mount-race.md', markdown, { refreshExistingTabContent: true });
+    const nativeTimeout = window.setTimeout;
+    window.__heldDeckInit = [];
+    window.__restoreNavigationTimeout = () => { window.setTimeout = nativeTimeout; };
+    window.setTimeout = function(callback, delay, ...args) {
+      if (delay === 100 && String(callback).includes('initialContent')) {
+        window.__heldDeckInit.push(() => callback(...args));
+        return nativeTimeout(() => {}, 0);
+      }
+      return nativeTimeout(callback, delay, ...args);
+    };
+    document.getElementById('presentation-root').dataset.presentationLoadState = 'cancelled';
+    window.switchToMode('presentation');
+  }, '# Original mount deck\n\nOld content');
+  await expect.poll(() => appPage.evaluate(() => window.__heldDeckInit.length)).toBe(1);
+  await appPage.evaluate(() => {
+    window.dispatchEvent(new CustomEvent('updatePresentationContent', { detail: { content: '# Newest deck\n\nNew content' } }));
+  });
+  await expect(appPage.locator('#presentation-root')).toContainText('Newest deck');
+  await appPage.evaluate(() => { window.__restoreNavigationTimeout(); window.__heldDeckInit.forEach(callback => callback()); });
+  await expect(appPage.locator('#presentation-root')).toContainText('Newest deck');
+  await expect(appPage.locator('#presentation-root')).not.toContainText('Original mount deck');
+});

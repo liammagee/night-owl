@@ -66,7 +66,11 @@ const GENERIC_TITLES = new Set([
 ]);
 
 function readChromeTabs({ appName = 'Google Chrome', timeoutMs = 8000 } = {}) {
-    const script = APPLESCRIPT.replace('Google Chrome', appName);
+    // This value is embedded in an AppleScript string, not a shell argument.
+    if (typeof appName !== 'string' || !appName.trim() || appName.length > 128 || /[\x00-\x1f\x7f\"\\]/.test(appName)) {
+        return Promise.reject(new TypeError('Invalid browser application name'));
+    }
+    const script = APPLESCRIPT.replace('Google Chrome', () => appName);
     return new Promise((resolve, reject) => {
         execFile('osascript', ['-e', script], { timeout: timeoutMs }, (err, stdout, stderr) => {
             if (err) {
