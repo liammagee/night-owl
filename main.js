@@ -14,7 +14,7 @@ const { trackWindowActivity, focusVisibleWindow } = require('./services/windowAc
 const { pathToFileURL } = require('url');
 const fs = require('fs').promises;
 const fsSync = require('fs');
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const { prepareRebuild, validateSource } = require('./services/localRebuild');
 const tutorBridge = require('./orchestrator/modules/tutor-bridge');
 const ImageService = require('./services/imageService');
@@ -75,6 +75,48 @@ if (app && typeof app.setName === 'function') {
     process.exit(0);
 }
 
+// A plain launch can adopt the first saved profile before Electron takes its
+// per-profile lock. This avoids a spare default window for CLI-only sessions.
+let workspaceHistory;
+let restoreProfiles = [];
+let restoringWindow = process.argv.includes('--nightowl-restored-window');
+let quittingApplication = false;
+try {
+  const { historyRoot, openWorkspaceHistory } = require('./services/workspaceHistory');
+  const requestedProfile = app.getPath('userData');
+  fsSync.mkdirSync(requestedProfile, { recursive: true });
+  const profile = fsSync.realpathSync(requestedProfile);
+  const root = historyRoot(profile);
+  workspaceHistory = openWorkspaceHistory(root);
+  const targets = parseNightOwlLaunchArgs(process.argv.slice(1), { appRoot: __dirname }).paths;
+  if (profile === root && !targets.length && !restoringWindow &&
+      !extractWorkspaceUserDataDir(process.argv) && !process.env[WORKSPACE_PROFILE_ENV] &&
+      workspaceHistory.restoreEnabled) {
+    const previous = workspaceHistory.restorable();
+    if (previous.length) {
+      const first = previous.includes(profile) ? profile : previous[0];
+      if (first !== profile) app.setPath('userData', first);
+      restoreProfiles = previous.filter(other => other !== first && !workspaceHistory.isRunning(other));
+      restoringWindow = true;
+    }
+  }
+} catch (error) {
+  console.warn('[main.js] Workspace history unavailable:', error.message);
+}
+
+function restoreOtherWorkspaceWindows() {
+  for (const profile of restoreProfiles) {
+    const args = app.isPackaged ? [] : [__dirname];
+    args.push(`--user-data-dir=${profile}`, `--nightowl-user-data-dir=${profile}`, '--nightowl-restored-window');
+    const child = spawn(process.execPath, args, {
+      detached: true, stdio: 'ignore', env: { ...process.env, [WORKSPACE_PROFILE_ENV]: profile }
+    });
+    child.once('error', error => console.warn('[main.js] Could not restore workspace window:', error.message));
+    child.unref();
+  }
+  restoreProfiles = [];
+}
+
 const shouldUseSingleInstanceLock = process.env.NIGHTOWL_DISABLE_SINGLE_INSTANCE !== '1' &&
   process.env.NODE_ENV !== 'test';
 const hasSingleInstanceLock = !shouldUseSingleInstanceLock ||
@@ -82,6 +124,7 @@ const hasSingleInstanceLock = !shouldUseSingleInstanceLock ||
   app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) {
   debugMain('Another NightOwl instance is already running; forwarding launch arguments.');
+  restoreOtherWorkspaceWindows();
   app.quit();
   process.exit(0);
 }
@@ -150,20 +193,12 @@ process.on('unhandledRejection', (reason, promise) => {
 // Handle process termination gracefully
 process.on('SIGINT', () => {
   debugMain('Received SIGINT, shutting down gracefully...');
-  if (mainWindow) {
-    mainWindow.close();
-  } else {
-    app.quit();
-  }
+  app.quit();
 });
 
 process.on('SIGTERM', () => {
   debugMain('Received SIGTERM, shutting down gracefully...');
-  if (mainWindow) {
-    mainWindow.close();
-  } else {
-    app.quit();
-  }
+  app.quit();
 });
 
 // --- Global Variables ---
@@ -1014,6 +1049,7 @@ function addToRecentFiles(filePath) {
 // Add workspace to recent workspaces list
 function addToRecentWorkspaces(workspacePath) {
     if (!workspacePath) return;
+    workspaceHistory?.remember(workspacePath);
     
     // Ensure recents structure exists
     if (!appSettings.recents) appSettings.recents = {};
@@ -1036,12 +1072,14 @@ function addToRecentWorkspaces(workspacePath) {
     }
     
     saveSettings();
+    if (mainWindow) refreshWorkspaceMenu();
 }
 
 // Get recent workspaces list (paths only)
 function getRecentWorkspaces() {
-    if (!appSettings.recents || !Array.isArray(appSettings.recents.workspaces)) return [];
-    return appSettings.recents.workspaces.map(w => w.path);
+    const limit = Number(appSettings.recents?.maxWorkspaces) || defaultSettings.recents.maxWorkspaces;
+    if (workspaceHistory) return workspaceHistory.recent(Math.max(1, Math.min(100, Math.trunc(limit))));
+    return (appSettings.recents?.workspaces || []).map(w => typeof w === 'string' ? w : w?.path).filter(Boolean);
 }
 
 function getMacAppBundlePath() {
@@ -1383,6 +1421,7 @@ if (process.platform !== 'darwin') {
 
 // Save settings and stop capture bridge on shutdown
 app.on('before-quit', () => {
+  quittingApplication = true;
   saveSettings();
   ipcHandlers.cleanupHandlers();
   if (citationCaptureServer && citationCaptureServer.isRunning()) {
@@ -1458,8 +1497,10 @@ function createWindow(options = {}) {
   });
 
   // Set up application menu
-  const menu = Menu.buildFromTemplate(createMainMenu());
-  Menu.setApplicationMenu(menu);
+  workspaceHistory?.opened(app.getPath('userData'), restoringWindow);
+  restoringWindow = false;
+  refreshWorkspaceMenu();
+  win.on('focus', refreshWorkspaceMenu);
 
   // Suppress common Chrome DevTools console errors
   win.webContents.on('console-message', (_, level, message) => {
@@ -1516,6 +1557,7 @@ function createWindow(options = {}) {
         return;
       }
     }
+    workspaceHistory?.closed(app.getPath('userData'), quittingApplication || Boolean(restart));
     isForceClosing = true;
     if (restart) {
       win.once('closed', () => {
@@ -1611,6 +1653,7 @@ function createWindow(options = {}) {
         // Don't Save — close without saving
         finishClose(restart);
       }
+      if (response === 2) quittingApplication = false;
       if (response === 2 && restart && typeof restart === 'object') restart.discard();
       // Cancel keeps the current app and discards the prepared replacement.
     } catch (err) {
@@ -1636,6 +1679,14 @@ function createWindow(options = {}) {
 }
 
 // Helper functions for menu creation
+let workspaceMenuState;
+function refreshWorkspaceMenu() {
+    const state = JSON.stringify([getRecentWorkspaces(), workspaceHistory?.restoreEnabled]);
+    if (workspaceMenuState === state && Menu.getApplicationMenu()) return;
+    workspaceMenuState = state;
+    Menu.setApplicationMenu(Menu.buildFromTemplate(createMainMenu()));
+}
+
 function createFileMenuItems() {
     return [
       {
@@ -1740,28 +1791,41 @@ function createFileMenuItems() {
         }
       },
       {
-        label: 'Recent Workspaces',
+        label: 'Open Recent Folder',
         submenu: (() => {
           const workspaces = getRecentWorkspaces();
           if (workspaces.length === 0) {
-            return [{ label: 'No recent workspaces', enabled: false }];
+            return [{ label: 'No Recent Folders', enabled: false }];
           }
-	          return workspaces.map(workspace => ({
-	            label: path.basename(workspace) || workspace,
-	            click: async () => {
-	              if (!mainWindow) return;
-	              const folderPath = setPrimaryWorkingDirectory(workspace);
-	              saveSettings();
-	              // Notify renderer so its cached appSettings stays in sync
-	              mainWindow.webContents.send('settings-changed', {
-	                workingDirectory: folderPath,
-	                workspaceFolders: appSettings.workspaceFolders
-	              });
-	              mainWindow.webContents.send('refresh-file-tree');
-	              addToRecentWorkspaces(folderPath);
-	            }
-	          }));
+          return workspaces.map(workspace => ({
+            label: workspace,
+            click: () => {
+              if (!mainWindow) return;
+              try {
+                if (!fsSync.statSync(workspace).isDirectory()) throw new Error('Folder unavailable');
+                const folderPath = setPrimaryWorkingDirectory(workspace);
+                addToRecentWorkspaces(folderPath);
+                mainWindow.webContents.send('settings-changed', {
+                  workingDirectory: folderPath,
+                  workspaceFolders: appSettings.workspaceFolders
+                });
+                mainWindow.webContents.send('refresh-file-tree');
+              } catch (error) {
+                dialog.showErrorBox('Open Recent Folder', `${workspace}\n${error.message}`);
+              }
+            }
+          }));
         })()
+      },
+      {
+        label: 'Restore Workspace Windows on Launch',
+        type: 'checkbox',
+        checked: workspaceHistory?.restoreEnabled ?? true,
+        enabled: Boolean(workspaceHistory),
+        click: item => {
+          workspaceHistory.restoreEnabled = item.checked;
+          workspaceMenuState = undefined;
+        }
       },
       { type: 'separator' },
       {
@@ -3721,6 +3785,7 @@ app.whenReady().then(async () => {
   // index.html starts invoking preload channels, even when optional services
   // such as tutor-core take several seconds to initialize.
   const initialWindow = createWindow({ deferLoad: true });
+  restoreOtherWorkspaceWindows();
 
   ipcHandlers.registerAllHandlers({
     app,
@@ -3735,6 +3800,7 @@ app.whenReady().then(async () => {
     getCurrentWorkingDirectory: () => currentWorkingDirectory,
     setCurrentWorkingDirectory: (directory) => {
       currentWorkingDirectory = directory;
+      addToRecentWorkspaces(directory);
     },
     currentWorkingDirectory,
     userDataPath: app.getPath('userData'),

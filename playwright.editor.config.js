@@ -5,6 +5,7 @@ module.exports = defineConfig({
   testMatch: [
     'editor-stability.e2e.js',
     'session-restore.e2e.js',
+    'workspace-windows.e2e.js',
     'presentation-templates.e2e.js'
   ],
   timeout: 90 * 1000,

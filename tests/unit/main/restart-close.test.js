@@ -14,15 +14,17 @@ function fixture(response) {
   win.close = () => { let prevented = false; win.emit('close', { preventDefault() { prevented = true; } }); if (!prevented) { destroyed = true; win.emit('closed'); } };
   win.destroy = () => { destroyed = true; win.emit('closed'); };
   const ipcMain = new EventEmitter();
-  const app = { relaunch: jest.fn(), quit: jest.fn() };
+  const workspaceHistory = { closed: jest.fn() };
+  const app = { getPath: () => '/profile', relaunch: jest.fn(), quit: jest.fn() };
   const dialog = { showMessageBox: jest.fn(async () => ({ response })), showErrorBox: jest.fn() };
   const prepared = { handoff: jest.fn(async () => {}), discard: jest.fn() };
-  vm.runInNewContext(block, { win, ipcMain, app, dialog, saveSettings() {}, console, setTimeout, clearTimeout });
-  return { win, ipcMain, app, dialog, prepared };
+  vm.runInNewContext(block, { win, ipcMain, app, dialog, workspaceHistory, quittingApplication: false, saveSettings() {}, console, setTimeout, clearTimeout });
+  return { win, ipcMain, app, dialog, prepared, workspaceHistory };
 }
 test('cancel discards the build and a later ordinary close never installs it', async () => {
   const f = fixture(2); f.win.emit('restart-requested', null, f.prepared); await tick();
   expect(f.prepared.discard).toHaveBeenCalledTimes(1);
+  expect(f.workspaceHistory.closed).not.toHaveBeenCalled();
   expect(f.prepared.handoff).not.toHaveBeenCalled();
   f.win.webContents.executeJavaScript.mockResolvedValue([]); f.win.close(); await tick();
   expect(f.prepared.handoff).not.toHaveBeenCalled();
@@ -35,6 +37,7 @@ test('save must finish before handing off installation and quitting', async () =
   f.ipcMain.emit('saves-completed-close', { sender: f.win.webContents }); await tick();
   expect(f.prepared.handoff).toHaveBeenCalledTimes(1);
   expect(f.app.quit).toHaveBeenCalledTimes(1);
+  expect(f.workspaceHistory.closed).toHaveBeenCalledWith('/profile', true);
   expect(f.app.relaunch).not.toHaveBeenCalled();
 });
 test('a failed installer handoff leaves the window open and saving can be retried', async () => {
