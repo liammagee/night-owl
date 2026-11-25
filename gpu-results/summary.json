@@ -1,0 +1,147 @@
+{
+  "stock": {
+    "main_runs": 2,
+    "keys_two_frames": {
+      "n": 90,
+      "p50_ms": 26.2,
+      "p95_ms": 34.6
+    },
+    "keydown_to_model_callback": {
+      "n": 90,
+      "p50_ms": 16.4,
+      "p95_ms": 21.7
+    },
+    "scroll_frames": {
+      "n": 959,
+      "p50_ms": 8.3,
+      "p95_ms": 9.1
+    },
+    "text_draws": 0,
+    "fallback_markers": 0,
+    "sampled_rows": 3095
+  },
+  "off": {
+    "main_runs": 4,
+    "keys_two_frames": {
+      "n": 180,
+      "p50_ms": 26.4,
+      "p95_ms": 34.8
+    },
+    "keydown_to_model_callback": {
+      "n": 180,
+      "p50_ms": 16.2,
+      "p95_ms": 21.7
+    },
+    "scroll_frames": {
+      "n": 1918,
+      "p50_ms": 8.3,
+      "p95_ms": 9
+    },
+    "text_draws": 0,
+    "fallback_markers": 0,
+    "sampled_rows": 6183,
+    "traced_runs": [
+      {
+        "name": "wheel-off",
+        "keydown": {
+          "n": 45,
+          "p50_ms": 39.78,
+          "p95_ms": 51.05
+        },
+        "wheel": {
+          "distance": 15083,
+          "frame": {
+            "count": 371,
+            "p50": 8.299999999999272,
+            "p95": 9,
+            "max": 9.399999999999636
+          }
+        }
+      },
+      {
+        "name": "reverse-off",
+        "keydown": {
+          "n": 45,
+          "p50_ms": 42.45,
+          "p95_ms": 50.4
+        },
+        "wheel": {
+          "distance": 15097,
+          "frame": {
+            "count": 371,
+            "p50": 8.300000000001091,
+            "p95": 9.200000000000728,
+            "max": 9.400000000001455
+          }
+        }
+      }
+    ],
+    "traced_keydown": {
+      "n": 90,
+      "p50_ms": 41.48,
+      "p95_ms": 51.05
+    }
+  },
+  "on": {
+    "main_runs": 4,
+    "keys_two_frames": {
+      "n": 180,
+      "p50_ms": 27.8,
+      "p95_ms": 34.3
+    },
+    "keydown_to_model_callback": {
+      "n": 180,
+      "p50_ms": 17.3,
+      "p95_ms": 21.6
+    },
+    "scroll_frames": {
+      "n": 1918,
+      "p50_ms": 8.3,
+      "p95_ms": 9
+    },
+    "text_draws": 1918,
+    "fallback_markers": 0,
+    "sampled_rows": 6179,
+    "traced_runs": [
+      {
+        "name": "wheel-on",
+        "keydown": {
+          "n": 45,
+          "p50_ms": 44.17,
+          "p95_ms": 53.66
+        },
+        "wheel": {
+          "distance": 15085,
+          "frame": {
+            "count": 369,
+            "p50": 8.300000000001091,
+            "p95": 9.100000000000364,
+            "max": 9.399999999999636
+          }
+        }
+      },
+      {
+        "name": "reverse-on",
+        "keydown": {
+          "n": 45,
+          "p50_ms": 44.09,
+          "p95_ms": 51.14
+        },
+        "wheel": {
+          "distance": 15098,
+          "frame": {
+            "count": 370,
+            "p50": 8.300000000001091,
+            "p95": 9,
+            "max": 9.400000000001455
+          }
+        }
+      }
+    ],
+    "traced_keydown": {
+      "n": 90,
+      "p50_ms": 44.1,
+      "p95_ms": 52.48
+    }
+  }
+}

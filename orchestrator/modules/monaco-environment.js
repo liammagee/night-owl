@@ -1,6 +1,6 @@
 (function () {
     const MONACO_BASE_PATH = './';
-    const MONACO_VS_PATH = './vs';
+    const MONACO_VS_PATH = './dist/monaco-trial/vs';
 
     function resolveMonacoUrl(path) {
         return new URL(path, window.location.href).toString();

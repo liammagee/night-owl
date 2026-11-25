@@ -4229,7 +4229,7 @@ function registerInlineAICompletions() {
                 }, INLINE_COMPLETION_DELAY);
             });
         },
-        freeInlineCompletions: () => {}
+        disposeInlineCompletions: () => {}
     });
 
 }
@@ -4252,7 +4252,8 @@ async function initializeMonacoEditor() {
         }
 
         await new Promise((resolve, reject) => {
-            require(['vs/editor/editor.main'], async function() {
+            require(['vs/editor/editor.main'], async function(api) {
+            window.monaco = api;
         
         // Register BibTeX language support
         registerBibTeXLanguage();
@@ -4303,6 +4304,7 @@ async function initializeMonacoEditor() {
                 }
             }
             editor = monaco.editor.create(editorContainer, {
+                experimentalGpuAcceleration: window.nightowlTrialMode || 'off',
                 value: initialContent,
                 language: 'markdown',
                 theme: 'markdown-light', // Will be updated based on settings after creation
