@@ -44,12 +44,13 @@ function scheduleAutoSave() {
 
     if (window.suppressAutoSave || !editor) return;
 
-    const currentContent = editor.getValue();
     const tm = window.tabManager;
     const activeTab = tm?.tabs?.get(tm.activeTabPath);
     if (activeTab && editor.getModel() !== activeTab.model) return;
     const savedContent = activeTab ? activeTab.lastSavedContent : lastSavedContent;
-    const isDirty = currentContent !== savedContent;
+    const length = editor.getModel()?.getValueLength?.();
+    const isDirty = (typeof length === 'number' && length !== savedContent?.length) ||
+        editor.getValue() !== savedContent;
     window.hasUnsavedChanges = isDirty;
     if (tm?.syncActiveTabDirty) tm.syncActiveTabDirty(isDirty);
     updateUnsavedIndicator(isDirty);
@@ -65,13 +66,6 @@ function scheduleAutoSave() {
         autoSaveTimer = null;
         autoSaveScheduledTarget = null;
     }
-
-    console.log('[autosave.js] 📋 Content comparison:', {
-        currentContentLength: currentContent.length,
-        lastSavedContentLength: lastSavedContent ? lastSavedContent.length : 0,
-        contentsMatch: currentContent === lastSavedContent,
-        currentHasUnsavedChanges: window.hasUnsavedChanges
-    });
 
     // Check if content has actually changed
     if (!isDirty) {

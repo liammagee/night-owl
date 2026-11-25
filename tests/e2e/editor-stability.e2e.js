@@ -163,6 +163,31 @@ test.describe('Editor pane and command stability', () => {
     await expect(page.locator('#editor-pane-2')).toHaveCount(0);
     await expect(page.locator('#split-editor-resizer')).toHaveCount(0);
   });
+  test('a Monaco edit retains unchanged preview blocks and re-resolves reference links', async () => {
+    const source = '# Persistent heading\n\nBefore editing.\n\nA [reference][doc].\n\n[doc]: https://example.org/first';
+    await page.evaluate(text => window.editor.setValue(text), source);
+    const preview = page.locator('#preview-content');
+    await expect(preview).toContainText('Before editing.');
+    await page.evaluate(() => {
+      window.retainedPreviewHeading = document.querySelector('#preview-content h1');
+      window.editor.executeEdits('typing', [{
+        range: new window.monaco.Range(3, 1, 3, 7), text: 'After'
+      }]);
+    });
+    await expect(preview).toContainText('After editing.');
+    expect(await page.evaluate(() => document.querySelector('#preview-content h1') === window.retainedPreviewHeading)).toBe(true);
+    await page.evaluate(() => {
+      const model = window.editor.getModel();
+      const line = model.getLineCount();
+      window.editor.executeEdits('typing', [{
+        range: new window.monaco.Range(line, 1, line, model.getLineMaxColumn(line)),
+        text: '[doc]: https://example.org/second'
+      }]);
+    });
+    await expect(preview.locator('a').filter({ hasText: 'reference' })).toHaveAttribute('href', 'https://example.org/second');
+    await page.evaluate(() => { delete window.retainedPreviewHeading; });
+  });
+
   test('commented slide markers stay hidden in thumbnails and presentation view', async () => {
     const markdown = '---\ntitle: Example\n---\n# Visible first\n\n<!--\n---\nHidden draft slide\n-->\n\n***\n\n# Visible second';
     await page.evaluate(async (content) => {
