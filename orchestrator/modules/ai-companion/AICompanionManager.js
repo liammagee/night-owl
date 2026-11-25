@@ -295,14 +295,6 @@ class AICompanionManager {
     }
 
     processNewWriting(newText) {
-        console.log(`[AICompanion] 🔵 processNewWriting called with: "${newText}"`);
-        console.log(`[AICompanion] 🔍 Current system state:`, {
-            isAnalyzing: this.realTimeAnalysis?.isAnalyzing,
-            hasContextManager: !!this.contextManager,
-            hasFeedbackSystem: !!this.feedbackSystem,
-            systemEnabled: typeof this.isEnabled === 'function' ? this.isEnabled() : true
-        });
-        
         // Update context manager buffers
         this.contextManager.updateTypingBuffer(newText);
         
@@ -314,43 +306,38 @@ class AICompanionManager {
 
         this.contextManager.updateAnalysisBuffer(newText);
 
-        // Check if current content is significantly different from last analyzed content
+        if (!this.isEnabled()) return;
+        const model = window.editor?.getModel?.();
+        const filePath = window.currentFilePath;
+        const pending = this.pendingWritingCheck;
+        if (pending && pending.model === model && pending.filePath === filePath) return;
+        this.cancelWritingCheck();
+        const timer = setTimeout(() => {
+            this.pendingWritingCheck = null;
+            if (this.isEnabled() && window.editor?.getModel?.() === model && window.currentFilePath === filePath) {
+                this.checkWritingForAnalysis();
+            }
+        }, 2000);
+        this.pendingWritingCheck = { timer, model, filePath };
+    }
+
+    cancelWritingCheck() {
+        if (this.pendingWritingCheck) clearTimeout(this.pendingWritingCheck.timer);
+        this.pendingWritingCheck = null;
+    }
+
+    checkWritingForAnalysis() {
         const currentText = this.getCurrentText();
-        const currentHash = this.simpleHash(currentText);
-        const timeSinceLastAnalysis = Date.now() - this.realTimeAnalysis.lastAnalysis;
-        
-        // Calculate content difference
-        const contentDifference = this.calculateContentDifference(currentText, this.realTimeAnalysis.lastAnalyzedContent);
-        
-        // Use the user-configured thresholds from settings
-        const minCharacterThreshold = this.contextManager.realTimeAnalysis.characterThreshold;
-        const minWordThreshold = this.contextManager.realTimeAnalysis.wordThreshold;
-        console.log(`[AICompanion] 📏 Using thresholds - Characters: ${minCharacterThreshold}, Words: ${minWordThreshold} (from user settings)`);
-        
-        // Require meaningful new content based on user settings
-        const hasEnoughNewWords = contentDifference.newWords >= minWordThreshold;
-        const hasEnoughNewCharacters = contentDifference.newCharacters >= minCharacterThreshold;
-        const hasMeaningfulNewContent = this.contextManager.hasMeaningfulText(contentDifference.newText);
-        const contentHashChanged = currentHash !== this.realTimeAnalysis.lastAnalyzedContentHash;
-        
-        console.log(`[AICompanion] 📊 Analysis check:`, {
-            newText: `"${newText}"`,
-            currentTextLength: currentText.length,
-            lastAnalyzedLength: this.realTimeAnalysis.lastAnalyzedContent.length,
-            newWords: contentDifference.newWords,
-            newCharacters: contentDifference.newCharacters,
-            hasEnoughNewWords,
-            hasEnoughNewCharacters,
-            hasMeaningfulNewContent,
-            contentHashChanged,
-            timeSinceLastAnalysis: Math.round(timeSinceLastAnalysis / 1000) + 's',
-            newTextSample: `"${contentDifference.newText.slice(0, 50)}..."`
-        });
-        
-        if (contentHashChanged && ((hasEnoughNewWords || timeSinceLastAnalysis > 60000) && hasEnoughNewCharacters && hasMeaningfulNewContent)) {
-            console.log('[AICompanion] 🚀 TRIGGERING ANALYSIS in 2 seconds');
-            // Trigger analysis with slight delay to avoid interrupting flow
-            setTimeout(() => this.performRealTimeAnalysis(), 2000);
+        const previous = this.realTimeAnalysis.lastAnalyzedContent;
+        if (currentText === previous || this.realTimeAnalysis.isAnalyzing) return;
+        const contentDifference = this.calculateContentDifference(currentText, previous);
+        const thresholds = this.contextManager.realTimeAnalysis;
+        const enoughWords = contentDifference.newWords >= thresholds.wordThreshold;
+        const elapsed = Date.now() - this.realTimeAnalysis.lastAnalysis;
+        if ((enoughWords || elapsed > 60000) &&
+            contentDifference.newCharacters >= thresholds.characterThreshold &&
+            this.contextManager.hasMeaningfulText(contentDifference.newText)) {
+            void this.performRealTimeAnalysis();
 
             // Record writing event through tutor-bridge for recognition tracking
             if (this.tutorBridge && this.tutorBridge.isAvailable()) {
@@ -363,8 +350,6 @@ class AICompanionManager {
                     },
                 }).catch(err => console.warn('[AICompanion] Failed to record writing event:', err.message));
             }
-        } else {
-            console.log('[AICompanion] ❌ NOT triggering analysis - conditions not met');
         }
     }
 
@@ -911,6 +896,7 @@ class AICompanionManager {
     }
 
     reset() {
+        this.cancelWritingCheck();
         this.contextManager.resetBuffers();
         this.feedbackSystem.feedbackHistory = [];
         this.realTimeAnalysis.lastAnalysis = 0;
@@ -923,6 +909,7 @@ class AICompanionManager {
     // === Backward Compatibility Methods ===
 
     clearAllBuffers() {
+        this.cancelWritingCheck();
         // For compatibility with renderer.js calls
         this.contextManager.resetBuffers();
         console.log('[AICompanionManager] All buffers cleared (compatibility method)');

@@ -238,8 +238,8 @@ class GamificationManager {
         this.activityTrackingRetry = null;
 
         // Track typing activity for flow state detection
-        editor.onDidChangeModelContent(() => {
-            this.updateActivity();
+        editor.onDidChangeModelContent(event => {
+            this.updateActivity(event);
         });
 
         // Track cursor position changes (indicating engagement)
@@ -250,9 +250,9 @@ class GamificationManager {
         this.activityTrackingInitialized = true;
     }
 
-    updateActivity() {
+    updateActivity(event) {
         const now = Date.now();
-        const currentWordCount = this.getCurrentWordCount();
+        const currentWordCount = this.getCurrentWordCount(event);
         
         // Update writing session
         if (!this.writingSession.currentSession) {
@@ -571,12 +571,36 @@ class GamificationManager {
 
     // === Utility Methods ===
 
-    getCurrentWordCount() {
+    getCurrentWordCount(event) {
         if (!editor) return 0;
-        
-        const content = editor.getValue();
-        const words = content.trim().split(/\s+/).filter(word => word.length > 0);
-        return words.length;
+        const model = editor.getModel?.();
+        const version = model?.getVersionId?.();
+        const count = text => text.match(/\S+/g)?.length || 0;
+        if (version === undefined) return count(editor.getValue());
+
+        const cache = this.wordCounts;
+        if (cache?.model === model && cache.version === version) return cache.total;
+
+        // Plain edits keep line numbers stable. Paste, undo, or a missed
+        // revision can change the layout, so rebuild from the current model.
+        if (cache?.model === model && cache.version + 1 === version &&
+            event?.versionId === version && !event.isFlush && event.changes.length &&
+            event.changes.every(({ range, text }) =>
+                range.startLineNumber === range.endLineNumber && !/[\r\n]/.test(text))) {
+            for (const { range } of event.changes) {
+                const i = range.startLineNumber - 1;
+                const next = count(model.getLineContent(i + 1));
+                cache.total += next - cache.lines[i];
+                cache.lines[i] = next;
+            }
+            cache.version = version;
+            return cache.total;
+        }
+
+        const lines = model.getLinesContent().map(count);
+        const total = lines.reduce((sum, n) => sum + n, 0);
+        this.wordCounts = { model, version, lines, total };
+        return total;
     }
 
     calculateLevelFromXP(xp) {

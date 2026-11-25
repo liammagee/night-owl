@@ -223,11 +223,7 @@ class WritingSession {
     }
 
     getCurrentWordCount() {
-        if (!editor) return 0;
-        
-        const content = editor.getValue();
-        const words = content.trim().split(/\s+/).filter(word => word.length > 0);
-        return words.length;
+        return this.gamification.getCurrentWordCount();
     }
 
     updateActivity() {
