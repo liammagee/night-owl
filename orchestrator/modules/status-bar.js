@@ -51,9 +51,7 @@ function updateStatusBar(content) {
         // Match the presentation parser, counting non-empty slides in the whole
         // document even when the word/line counts describe a selection.
         const slideCount = isMarkdown
-            ? content.replace(/[ \t]+$/gm, '')
-                .split(/(?:^|\n)---[ \t]*(?:\n|$)/)
-                .filter(slide => slide.trim()).length
+            ? window.NightOwlSlides.previewSlides(content).length
             : 0;
         slideCountEl.textContent = `Slides: ${slideCount}`;
         slideCountEl.style.display = slideCount > 1 ? '' : 'none';

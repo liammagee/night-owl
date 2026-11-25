@@ -140,7 +140,19 @@
         return index;
     }
 
-    const api = { parse, parseDocument, split, join, indexAtLine };
+    // Status counts and thumbnail views consume the same most recent revision.
+    // Keep parse() independent for callers that edit its result.
+    let previewSource;
+    let previewLayout;
+    function previewSlides(markdown) {
+        if (!previewLayout || markdown !== previewSource) {
+            previewLayout = parse(markdown);
+            previewSource = markdown;
+        }
+        return previewLayout;
+    }
+
+    const api = { parse, parseDocument, split, join, indexAtLine, previewSlides };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (root) root.NightOwlSlides = api;
 })(typeof window !== 'undefined' ? window : null);

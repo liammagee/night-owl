@@ -999,7 +999,8 @@ async function renderMarkdownPreviewRoute(context) {
         currentFilePath: filePath,
         isCurrent,
         isLatest: () => transition.isLatest(),
-        previewTransition: transition
+        previewTransition: transition,
+        edited: context.renderOptions?.edited
     });
 }
 
@@ -1045,6 +1046,7 @@ if (!previewRouter) throw new Error('Preview router is not loaded');
 
 async function updatePreviewAndStructure(markdownContent, options = {}) {
     const filePath = options.filePath ?? window.currentFilePath ?? '';
+    if (committedPreviewBlocks && committedPreviewBlocks.filePath !== filePath) committedPreviewBlocks = null;
     const readiness = performanceReadiness?.begin('preview-ready', {
         filePath,
         characters: typeof markdownContent === 'string' ? markdownContent.length : String(markdownContent || '').length
@@ -1168,25 +1170,35 @@ function removePreviewOverflowConstraints(isLatest = () => true) {
 // This prevents preview updates on every keystroke which causes sluggishness.
 // Delay scales with document complexity to keep large documents responsive.
 let previewUpdateTimeout = null;
-function debouncedUpdatePreviewAndStructure(markdownContent, delay) {
+let lastRenderedSlideCount = 0;
+let editorSnapshot = null;
+function readEditorSnapshot(model) {
+    const version = model.getVersionId();
+    if (editorSnapshot?.model !== model || editorSnapshot.version !== version) {
+        editorSnapshot = { model, version, content: model.getValue() };
+    }
+    return editorSnapshot.content;
+}
+
+function scheduleEditedDocument(editor) {
     fileTransitionCoordinator.supersede('preview', 'debounced-editor-update');
-    if (delay === undefined) {
-        // Adaptive delay: count slide separators as a complexity proxy
-        const slideCount = window.NightOwlSlides.split(markdownContent).length;
-        if (slideCount > 30) {
-            delay = 500;
-        } else if (slideCount > 10) {
-            delay = 300;
-        } else {
-            delay = 150;
-        }
-    }
-    if (previewUpdateTimeout) {
-        clearTimeout(previewUpdateTimeout);
-    }
+    clearTimeout(previewUpdateTimeout);
+    clearTimeout(slideThumbnailTimer);
+    const model = editor.getModel();
+    const version = model.getVersionId();
+    const filePath = window.currentFilePath;
+    const isCurrent = () => editor.getModel() === model && model.getVersionId() === version &&
+        window.currentFilePath === filePath;
+    const delay = lastRenderedSlideCount > 30 ? 500 : lastRenderedSlideCount > 10 ? 300 : 150;
     previewUpdateTimeout = setTimeout(() => {
-        void updatePreviewAndStructure(markdownContent, { filePath: window.currentFilePath || '' });
         previewUpdateTimeout = null;
+        if (!isCurrent()) return;
+        const content = readEditorSnapshot(model);
+        void updatePreviewAndStructure(content, { filePath, edited: true });
+        if (isMarkdownFilePath(filePath)) scheduleBibliographyRefresh(filePath, content);
+        slideThumbnailTimer = setTimeout(() => {
+            if (isCurrent()) renderSlideThumbnails(content);
+        }, 100);
     }, delay);
 }
 
@@ -1224,12 +1236,6 @@ async function renderMarkdownContent(markdownContent, options = {}) {
                 processInternalLinksHTML: typeof processInternalLinksHTML === 'function' ? processInternalLinksHTML : null,
                 speakerNotesSink,
                 previewZoom: window.previewZoom || null,
-                renderMathInContent: typeof renderMathInContent === 'function'
-                    ? element => renderMathInContent(element, { eager: true })
-                    : null,
-                renderMermaidDiagrams: typeof renderMermaidDiagrams === 'function'
-                    ? element => renderMermaidDiagrams(element, { eager: true })
-                    : null,
                 updateSpeakerNotesDisplay: null
             });
             return { speakerNotes };
@@ -1305,11 +1311,6 @@ async function renderMarkdownContent(markdownContent, options = {}) {
 
     previewMarkdown.setSanitizedHTML(targetElement, headerHtml + htmlContent);
 
-    // Render math equations with MathJax
-    await renderMathInContent(targetElement, { eager: true });
-
-    // Render Mermaid diagrams
-    await renderMermaidDiagrams(targetElement, { eager: true });
     return { speakerNotes };
 }
 
@@ -1334,6 +1335,8 @@ function renderPreviewFailure(incident, retry, reset) {
     previewContent.replaceChildren(container);
 }
 
+let committedPreviewBlocks = null;
+
 async function renderRegularMarkdown(markdownContent, options = {}) {
     const isCurrent = options.isCurrent || (() => true);
     const isLatest = options.isLatest || isCurrent;
@@ -1352,13 +1355,33 @@ async function renderRegularMarkdown(markdownContent, options = {}) {
     });
     if (!isCurrent()) return { status: 'superseded' };
 
+    // Resolve document-wide Markdown semantics before comparing sanitized blocks.
+    // Keep unchanged equations, diagrams and interactive nodes mounted.
+    // TeX commands can define macros or labels consumed by later equations.
+    // Re-typeset the document when either side can carry this shared state.
+    const hasSharedTex = /\\(?:def|gdef|edef|xdef|(?:re)?newcommand|providecommand|let|label|ref|eqref|tag|begin)\b/.test(markdownContent);
+    const previous = options.edited && !hasSharedTex && !committedPreviewBlocks?.hasSharedTex &&
+        committedPreviewBlocks?.filePath === options.currentFilePath
+        ? committedPreviewBlocks.state : null;
+    const patch = window.NightOwlPreviewBlocks.prepare(previewContent, staging, previous);
+    if (staging.hasChildNodes()) {
+        await renderMathInContent(staging, { eager: true });
+        if (!isCurrent()) return { status: 'superseded' };
+        await renderMermaidDiagrams(staging, { eager: true });
+        if (!isCurrent()) return { status: 'superseded' };
+    }
+
+    if (!patch.canCommit()) {
+        // A view change moved the preview while asynchronous typesetting ran.
+        return renderRegularMarkdown(markdownContent, { ...options, edited: false });
+    }
     options.previewTransition?.commit(() => {
         resetKanbanStateAndLayout();
         const { editorPane, previewPane } = restoreNormalLayout(isLatest);
         checkAndFixCorruptedLayout(editorPane, previewPane);
         removePreviewOverflowConstraints(isLatest);
         updateStatusBar(markdownContent);
-        previewContent.replaceChildren(...Array.from(staging.childNodes));
+        committedPreviewBlocks = { filePath: options.currentFilePath, hasSharedTex, state: patch.commit() };
         window.currentSpeakerNotes = renderResult?.speakerNotes || [];
         // Inject source line markers for scroll sync
         _injectSourceLineAttributes(previewContent, markdownContent);
@@ -4356,74 +4379,28 @@ async function initializeMonacoEditor() {
             const editorContent = editor.getValue() || '';
             await updatePreviewAndStructure(editorContent);
             
-            // Track previous content to detect changes
-            let previousContent = editor.getValue();
-            
-            // Listen for selection changes to update status bar
-            editor.onDidChangeCursorSelection((event) => {
-                // Update status bar to show selection info
-                updateStatusBar(editor.getValue());
+            let selectionStatusTimer;
+            editor.onDidChangeCursorSelection(() => {
+                clearTimeout(selectionStatusTimer);
+                selectionStatusTimer = setTimeout(() => {
+                    const model = editor.getModel();
+                    if (model) updateStatusBar(readEditorSnapshot(model));
+                }, 150);
             });
-            
-            editor.onDidChangeModelContent(async (event) => {
+
+            editor.onDidChangeModelContent((event) => {
                 const shouldCleanPlaceholders = Array.isArray(event?.changes) &&
                     event.changes.some(change => typeof change.text === 'string' && change.text.includes('$0'));
                 if (shouldCleanPlaceholders) {
                     setTimeout(removeCitationPlaceholderArtifacts, 0);
                 }
 
-                const currentContent = editor.getValue();
-
-                // Process content changes for AI writing companion (silent - no logging)
-                if (window.aiCompanion && typeof window.aiCompanion.processNewWriting === 'function' && !suppressAutoSave) {
-                    if (event && event.changes && event.changes.length > 0) {
-                        for (const change of event.changes) {
-                            if (change.text && change.text.length > 0) {
-                                window.aiCompanion.processNewWriting(change.text);
-                            }
-                        }
-                    } else if (currentContent.length > previousContent.length) {
-                        const newText = currentContent.slice(previousContent.length);
-                        if (newText.length > 0) {
-                            window.aiCompanion.processNewWriting(newText);
-                        }
-                    }
+                if (suppressAutoSave) return;
+                for (const change of event.changes || []) {
+                    if (change.text) window.aiCompanion?.processNewWriting?.(change.text);
                 }
-
-                // Update for next change detection
-                previousContent = currentContent;
-
-                // Use debounced preview update to prevent sluggishness during rapid typing
-                // Skip during programmatic file opens (suppressAutoSave is true)
-                // to avoid cascading double-renders
-                if (!suppressAutoSave) {
-                    debouncedUpdatePreviewAndStructure(currentContent);
-                    updateSlideThumbnails(currentContent);
-                }
-                if (window.scheduleAutoSave) {
-                    window.scheduleAutoSave();
-                } else {
-                    scheduleAutoSave();
-                }
-
-                // Ensure recovery persistence even when auto-save is disabled
-                // (scheduleAutoSave bails early if auto-save is off, but we still
-                // want to persist unsaved content for crash recovery)
-                if (window.tabManager && !suppressAutoSave) {
-                    const activeTab = window.tabManager.tabs.get(window.tabManager.activeTabPath);
-                    window.tabManager.syncActiveTabDirty(
-                        !activeTab || currentContent !== activeTab.lastSavedContent
-                    );
-                }
-
-                if (!suppressAutoSave) {
-                    const currentFilePath = window.currentFilePath;
-                    const isMarkdownFile = currentFilePath &&
-                        (currentFilePath.endsWith('.md') || currentFilePath.endsWith('.markdown'));
-                    if (isMarkdownFile) {
-                        scheduleBibliographyRefresh(currentFilePath, currentContent);
-                    }
-                }
+                scheduleEditedDocument(editor);
+                window.scheduleAutoSave();
             });
             
             // Clear fallback editor since Monaco loaded successfully
@@ -9505,7 +9482,10 @@ function _injectSourceLineAttributes(containerEl, markdown) {
     // Zip line map entries with block elements (they're in the same order)
     const len = Math.min(lineMap.length, blockEls.length);
     for (let i = 0; i < len; i++) {
-        blockEls[i].setAttribute('data-source-line', lineMap[i].line);
+        const line = String(lineMap[i].line);
+        if (blockEls[i].getAttribute('data-source-line') !== line) {
+            blockEls[i].setAttribute('data-source-line', line);
+        }
     }
 }
 
@@ -13862,16 +13842,6 @@ function scrollSlideThumbnailIntoView(container, thumbnail, vertical = false) {
     }
 }
 
-function updateSlideThumbnails(content) {
-    clearTimeout(slideThumbnailTimer);
-    const slideCount = window.NightOwlSlides.split(content).length;
-    // Fast update for active slide highlight, slower for full rebuild
-    const delay = slideCount > 30 ? 1000 : slideCount > 15 ? 500 : 250;
-    slideThumbnailTimer = setTimeout(() => {
-        renderSlideThumbnails(content);
-    }, delay);
-}
-
 function toggleSlideThumbnails() {
     slideThumbnailsHidden = !slideThumbnailsHidden;
     const strip = document.getElementById('slide-thumbnails-strip');
@@ -13884,7 +13854,9 @@ function renderSlideThumbnails(content) {
     if (!strip) return;
 
     // Split on slide separators (--- on its own line)
-    const slides = window.NightOwlSlides.split(content);
+    const parsed = window.NightOwlSlides.previewSlides(content);
+    const slides = parsed.map(slide => slide.content);
+    lastRenderedSlideCount = slides.length;
 
     // Only show if there are 2+ slides and user hasn't hidden them
     if (slides.length < 2) {
@@ -13893,7 +13865,7 @@ function renderSlideThumbnails(content) {
         strip.replaceChildren();
         _lastThumbnailHash = _quickHash(content);
         strip.style.display = 'none';
-        updateSlidesSidebarButton(content);
+        updateSlidesSidebarButton(content, slides.length);
         return;
     }
 
@@ -13914,7 +13886,7 @@ function renderSlideThumbnails(content) {
     let activeSlide = 0;
     if (window.editor) {
         const cursorLine = window.editor.getPosition()?.lineNumber || 1;
-        activeSlide = window.NightOwlSlides.indexAtLine(content, cursorLine);
+        activeSlide = Math.max(0, parsed.findLastIndex(slide => slide.startLine <= cursorLine));
     }
 
     // Check if only the active slide changed (cursor moved) — skip full rebuild
@@ -14037,11 +14009,11 @@ function renderSlideThumbnails(content) {
     scrollSlideThumbnailIntoView(strip, activeEl);
 
     // Update sidebar Slides button visibility
-    updateSlidesSidebarButton(content);
+    updateSlidesSidebarButton(content, slides.length);
 
     // If vertical slides pane is currently active, update it too
     if (window.currentStructureView === 'slides') {
-        renderVerticalSlideThumbnails();
+        renderVerticalSlideThumbnails(content, slides, activeSlide);
     }
 }
 
@@ -14238,21 +14210,20 @@ function sorted(set) {
 // --- Vertical Slide Pane (Left Sidebar) ---
 
 // Show/hide the Slides sidebar button based on whether the current file has slides
-function updateSlidesSidebarButton(content) {
+function updateSlidesSidebarButton(content, slideCount = window.NightOwlSlides.split(content).length) {
     const btn = document.getElementById('show-slides-btn');
     if (!btn) return;
-    const slideCount = window.NightOwlSlides.split(content).length;
     btn.style.display = slideCount >= 2 ? '' : 'none';
     const countEl = document.getElementById('slides-pane-count');
     if (countEl) countEl.textContent = slideCount >= 2 ? slideCount : '0';
 }
 
-function renderVerticalSlideThumbnails() {
+function renderVerticalSlideThumbnails(snapshot, parsedSlides, selectedSlide) {
     const paneList = document.getElementById('slides-pane-list');
     if (!paneList) return;
     if (!window.editor) return;
-    const content = window.editor.getValue();
-    const slides = window.NightOwlSlides.split(content);
+    const content = snapshot ?? window.editor.getValue();
+    const slides = parsedSlides ?? window.NightOwlSlides.split(content);
     if (slides.length < 2) {
         paneList.innerHTML = '<div style="padding: 12px; color: #999; font-size: 12px;">No slides detected. Use --- separators to create slides.</div>';
         return;
@@ -14261,7 +14232,7 @@ function renderVerticalSlideThumbnails() {
     // Find active slide
     let activeSlide = 0;
     const cursorLine = window.editor.getPosition()?.lineNumber || 1;
-    activeSlide = window.NightOwlSlides.indexAtLine(content, cursorLine);
+    activeSlide = selectedSlide ?? window.NightOwlSlides.indexAtLine(content, cursorLine);
 
     const extractSlideBg = (md) => {
         const match = md.match(/<!--\s*bg:\s*(.+?)\s*-->/i);

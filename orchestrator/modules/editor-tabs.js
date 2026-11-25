@@ -619,11 +619,12 @@
             if (!this.activeTabPath) return;
             const tab = this.tabs.get(this.activeTabPath);
             if (!tab) return;
+            const changed = tab.isDirty !== isDirty;
             tab.isDirty = isDirty;
             if (savedContent !== undefined) {
                 tab.lastSavedContent = savedContent;
             }
-            this._renderTabBar();
+            if (changed) this._renderTabBar();
             // Persist recovery data whenever dirty state changes
             this._scheduleRecoveryPersist();
         }

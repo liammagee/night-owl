@@ -242,7 +242,7 @@ describe('Code quality guardrails', () => {
     expect(indexSource).toContain('https://player.vimeo.com');
     expect(indexSource).toContain('https://*.zoom.us');
     expect(rendererSource).toContain('previewMarkdown.setSanitizedHTML(targetElement, headerHtml + htmlContent)');
-    expect(rendererSource).toContain('previewContent.replaceChildren(...Array.from(staging.childNodes))');
+    expect(rendererSource).toContain('NightOwlPreviewBlocks.prepare(previewContent, staging, previous)');
     expect(rendererSource).toContain('pre.textContent = markdownContent');
     expect(rendererSource).not.toContain("previewContent.innerHTML = '<pre>' + markdownContent + '</pre>'");
     expect(rendererSource).not.toContain('previewContent.innerHTML = headerHtml + htmlContent');
