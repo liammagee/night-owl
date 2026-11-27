@@ -101,6 +101,7 @@
       if (version !== refreshVersion) return;
       if (!state.success) throw new Error(state.error);
       if (repoRoot !== root) {
+        clearPullDetails();
         historyLoaded = false;
         tagsLoaded = false;
         remotesLoaded = false;
@@ -162,6 +163,54 @@
     if (element) { element.textContent = text; element.dataset.kind = kind; }
   }
 
+  function clearPullDetails() {
+    const details = document.getElementById('git-pull-details');
+    if (!details) return;
+    details.hidden = true;
+    details.open = false;
+    details.querySelector('.git-pull-body').replaceChildren();
+  }
+
+  function showPullDetails(label, content) {
+    const details = document.getElementById('git-pull-details');
+    details.querySelector('summary').textContent = label;
+    details.querySelector('.git-pull-body').replaceChildren(content);
+    details.hidden = false;
+  }
+
+  async function pullChanges(root) {
+    let result;
+    try {
+      result = await window.electronAPI.git.pull(root);
+    } catch (error) {
+      result = { success: false, error: error.message };
+    }
+    if (root !== repoRoot) return result;
+    if (!result.success) {
+      const diagnostic = String(result.error || '').trim();
+      if (diagnostic) showPullDetails('Git details', diagnostic);
+      const lines = diagnostic.split(/\r?\n/);
+      const reason = lines.find(line => /^fatal:|^error:/i.test(line)) || lines[0];
+      return { ...result, error: reason && reason.length < 180 ? reason.replace(/^(fatal|error):\s*/i, '') : 'Pull failed. See Git details.' };
+    }
+    if (result.commits === 0) return { ...result, summary: 'Already up to date.' };
+    historyLoaded = false;
+    if (!Array.isArray(result.files)) {
+      if (result.output) showPullDetails('Git details', result.output);
+      return { ...result, summary: 'Pull complete.' };
+    }
+    if (result.files.length) {
+      const list = document.createElement('ul');
+      for (const path of result.files) {
+        const item = document.createElement('li');
+        item.textContent = path;
+        list.appendChild(item);
+      }
+      showPullDetails('Changed files', list);
+    }
+    return { ...result, summary: `Pulled ${result.commits} commit${result.commits === 1 ? '' : 's'} · ${result.files.length} file${result.files.length === 1 ? '' : 's'} changed.` };
+  }
+
   function updateActions() {
     const hasMessage = !!document.getElementById('git-commit-message')?.value.trim();
     const amend = !!document.getElementById('git-amend-checkbox')?.checked;
@@ -181,6 +230,7 @@
   async function runOperation(label, action, onSuccess) {
     if (operationPending || !repoRoot) return;
     const root = repoRoot;
+    clearPullDetails();
     operationPending = true;
     setSyncStatus(label, 'busy');
     updateActions();
@@ -202,6 +252,7 @@
   }
 
   function renderNoRepo() {
+    clearPullDetails();
     panelState = null;
     currentBranch = '';
     window.gitFileStatus = { repoRoot: null, files: {} };
@@ -1549,7 +1600,7 @@
         notify('Save and commit or stash your edits before pulling.', 'warning');
         return;
       }
-      return runOperation('Pulling updates…', root => window.electronAPI.git.pull(root), result => result.output || 'Up to date.');
+      return runOperation('Pulling updates…', pullChanges, result => result.summary);
     });
 
     // Refresh button

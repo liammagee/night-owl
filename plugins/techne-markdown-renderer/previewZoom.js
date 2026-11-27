@@ -541,11 +541,12 @@ class PreviewZoom {
             this.originalContent = htmlContent;
             this.currentZoomLevel = 0;
 
-            // Extract text content for similarity comparison
-            const textContent = this.extractTextContent(htmlContent);
+            // With summaries off and no cache entry, nothing consumes the text.
+            const needsText = this.isEnabled || this.summaryCache.has(filePath);
+            const textContent = needsText ? this.extractTextContent(htmlContent) : null;
 
             // Check if we have valid cached summaries
-            if (this.areCachedSummariesValid(filePath, textContent)) {
+            if (needsText && this.areCachedSummariesValid(filePath, textContent)) {
                 // Load from cache
                 this.loadCachedSummaries(filePath, textContent);
                 console.log('[PreviewZoom] Loaded summaries from cache');

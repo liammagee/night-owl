@@ -32,3 +32,8 @@
 #git-pane .git-file-actions { display: flex; }
 #git-pane .git-file-actions button { color: inherit; min-width: 22px; min-height: 24px; }
 @media (prefers-reduced-motion: reduce) { #git-pane * { transition: none !important; } }
+
+#git-pull-details { margin-top: 6px; font-size: 12px; }
+#git-pull-details summary { cursor: pointer; }
+.git-pull-body { max-height: 12rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.git-pull-body ul { margin: 4px 0; padding-inline-start: 1.4rem; }

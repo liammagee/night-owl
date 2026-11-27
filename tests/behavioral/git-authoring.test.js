@@ -76,6 +76,26 @@ describe('Git authoring panel behavior', () => {
     expect(git.statusDetailed).toHaveBeenCalledTimes(1);
   });
 
+  test('pull summarizes changes and keeps literal filenames in collapsed details', async () => {
+    const file = '<b>lesson</b>.md';
+    git.pull.mockResolvedValue({ success: true, commits: 2, files: [file], output: 'raw diffstat' });
+    const button = document.getElementById('git-pull-btn');
+    button.click(); await flush();
+    const status = document.getElementById('git-operation-status');
+    const details = document.getElementById('git-pull-details');
+    expect(status.textContent).toBe('Pulled 2 commits · 1 file changed.');
+    expect(details.open).toBe(false);
+    expect(details.querySelector('li').textContent).toBe(file);
+    git.pull.mockResolvedValue({ success: false, error: 'From origin\nfatal: Cannot fast-forward' });
+    button.click(); await flush();
+    expect(status.textContent).toBe('Cannot fast-forward');
+    expect(details.textContent).toContain('From origin');
+    git.pull.mockResolvedValue({ success: true, commits: 0, files: [] });
+    button.click(); await flush();
+    expect(status.textContent).toBe('Already up to date.');
+    expect(details.hidden).toBe(true);
+  });
+
   test('publishes exactly once, locks controls during a push, and reports completion', async () => {
     let complete;
     git.publish.mockImplementation(() => new Promise(resolve => { complete = resolve; }));

@@ -300,8 +300,22 @@ function register(deps) {
   registerGitHandler('git-pull', async (event, repoRoot) => {
     const state = await readStatus(repoRoot);
     if (state.changes.length) throw new Error('Commit or stash your changes before pulling.');
-    const output = await runGit(['pull', '--ff-only'], { cwd: repoRoot, timeout: 60000 });
-    return { success: true, output: output.trim() };
+    const options = { cwd: repoRoot };
+    const before = state.unborn ? null : (await runGit(['rev-parse', 'HEAD'], options)).trim();
+    const output = (await runGit(['pull', '--ff-only'], { ...options, timeout: 60000 })).trim();
+    try {
+      const after = (await runGit(['rev-parse', 'HEAD'], options)).trim();
+      if (after === before) return { success: true, output, commits: 0, files: [] };
+      const [count, paths] = await Promise.all([
+        runGit(['rev-list', '--count', before ? before + '..' + after : after], options),
+        runGit(before ? ['diff', '--name-only', '-z', before, after, '--'] :
+          ['ls-tree', '-r', '--name-only', '-z', after], options)
+      ]);
+      return { success: true, output, commits: Number(count.trim()), files: paths.split('\0').filter(Boolean) };
+    } catch {
+      // The pull already succeeded, even if its change summary is unavailable.
+      return { success: true, output };
+    }
   });
 
   /**

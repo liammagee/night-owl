@@ -197,7 +197,8 @@ describe('Git authoring integration', () => {
     otherGit('config', 'user.name', 'Other'); otherGit('config', 'user.email', 'other@example.invalid'); otherGit('config', 'commit.gpgsign', 'false');
     fs.writeFileSync(path.join(other, 'remote.md'), 'remote'); otherGit('add', '.'); otherGit('commit', '-m', 'Remote'); otherGit('push');
     await call('fetch'); expect((await call('status-summary')).behind).toBe(1);
-    expect((await call('pull')).success).toBe(true);
+    expect(await call('pull')).toMatchObject({ success: true, commits: 1, files: ['remote.md'] });
+    expect(await call('pull')).toMatchObject({ success: true, commits: 0, files: [] });
     write('lesson.md'); expect((await call('pull')).error).toContain('Commit or stash'); commit('Local');
     fs.writeFileSync(path.join(other, 'second.md'), 'second'); otherGit('add', '.'); otherGit('commit', '-m', 'Remote second'); otherGit('push');
     const before = git('rev-parse', 'HEAD');

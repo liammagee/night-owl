@@ -52,6 +52,21 @@ test('@required @git-authoring save, review, stage, commit and push to a local w
     expect(git('rev-parse', '@{u}')).toBe(git('rev-parse', 'HEAD'));
     expect(git('status', '--porcelain')).toBe('');
     await expect(appPage.locator('#git-destination')).toHaveText('origin/main');
+
+    const upstream = path.join(temp, 'collaborator');
+    git('clone', '-b', 'main', remote, upstream);
+    fs.writeFileSync(path.join(upstream, 'incoming lesson.md'), '# Incoming lesson\n');
+    git('-C', upstream, 'add', '.');
+    git('-C', upstream, '-c', 'user.name=Collaborator', '-c', 'user.email=peer@example.invalid',
+      '-c', 'commit.gpgsign=false', 'commit', '-m', 'Add incoming lesson');
+    git('-C', upstream, 'push');
+    await appPage.locator('#git-pull-btn').click();
+    await expect(appPage.locator('#git-operation-status')).toHaveText('Pulled 1 commit · 1 file changed.');
+    await appPage.locator('#git-pull-details summary').click();
+    await expect(appPage.locator('#git-pull-details li')).toHaveText('incoming lesson.md');
+    await appPage.locator('#git-pull-btn').click();
+    await expect(appPage.locator('#git-operation-status')).toHaveText('Already up to date.');
+    await expect(appPage.locator('#git-pull-details')).toBeHidden();
   } finally {
     await appPage.evaluate(async previous => {
       window.techneThemeManager.applyTheme('techne-red-light');
