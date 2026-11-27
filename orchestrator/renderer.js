@@ -1398,7 +1398,7 @@ async function renderRegularMarkdown(markdownContent, options = {}) {
             window.updatePreviewWordCount(previewContent);
         }
         window.updateSpeakerNotesDisplay?.();
-        updateStructurePane(markdownContent);
+        updateStructurePane(markdownContent, Boolean(previous));
         if (loadToken) finishLargeFileIndicator(loadToken);
         if (isMarkdownFilePath(options.currentFilePath) && !isBibliographyConfigCurrent(options.currentFilePath, markdownContent)) {
             scheduleBibliographyRefresh(options.currentFilePath, markdownContent);
@@ -1426,12 +1426,11 @@ function validateStructurePaneInputs(markdownContent) {
     return { isValid: true };
 }
 
-let _headingsCache = { hash: 0, result: null };
+let _headingsCache = {};
 
 function extractHeadingsFromMarkdown(markdownContent) {
     // Cache: skip re-parsing if content unchanged
-    const hash = _quickHash(markdownContent);
-    if (hash === _headingsCache.hash && _headingsCache.result) {
+    if (markdownContent === _headingsCache.content) {
         return _headingsCache.result;
     }
 
@@ -1456,7 +1455,7 @@ function extractHeadingsFromMarkdown(markdownContent) {
     }
 
     const result = { headings, totalLines: lines.length };
-    _headingsCache = { hash, result };
+    _headingsCache = { content: markdownContent, result };
     return result;
 }
 
@@ -1656,22 +1655,34 @@ function scrollToHeadingInPreview(headingText) {
     });
 }
 
-function updateStructurePane(markdownContent) {
+let renderedOutline = [];
+
+function updateStructurePane(markdownContent, edited = false) {
     const validation = validateStructurePaneInputs(markdownContent);
     if (!validation.isValid) {
         return;
     }
 
-    structureList.innerHTML = ''; // Clear existing structure
-    
+
     const { headings, totalLines } = extractHeadingsFromMarkdown(markdownContent);
     const processedHeadings = calculateHeadingEndLines(headings, totalLines);
 
-    // Populate the structure list
-    processedHeadings.forEach((heading, index) => {
-        const li = createHeadingListElement(heading, index);
-        structureList.appendChild(li);
+    if (edited && renderedOutline.length === processedHeadings.length &&
+        structureList.childNodes.length === renderedOutline.length &&
+        processedHeadings.every((heading, index) => {
+            const { previous, row } = renderedOutline[index];
+            return row === structureList.childNodes[index] && previous.level === heading.level &&
+                previous.title === heading.title && previous.startLine === heading.startLine &&
+                previous.endLine === heading.endLine;
+        })) return;
+
+    const fragment = document.createDocumentFragment();
+    renderedOutline = processedHeadings.map((heading, index) => {
+        const row = createHeadingListElement(heading, index);
+        fragment.appendChild(row);
+        return { previous: heading, row };
     });
+    structureList.replaceChildren(fragment);
 }
 
 // --- Expand/Collapse Logic ---
@@ -9430,12 +9441,11 @@ let _scrollSyncMode = null; // 'proportional' | 'linemap'
 // ---- Line map utilities for preview scroll sync ----
 
 // Build a source-line → token map from marked lexer output (with caching)
-let _sourceLineMapCache = { hash: 0, entries: [] };
+let _sourceLineMapCache = {};
 
 function _buildSourceLineMap(markdown) {
     // Check cache — skip re-lexing if content hasn't changed
-    const hash = _quickHash(markdown);
-    if (hash === _sourceLineMapCache.hash && _sourceLineMapCache.entries.length > 0) {
+    if (markdown === _sourceLineMapCache.markdown) {
         return _sourceLineMapCache.entries;
     }
 
@@ -9448,7 +9458,16 @@ function _buildSourceLineMap(markdown) {
     const fmLineCount = fmMatch ? fmMatch[0].split('\n').length - 1 : 0;
     if (fmMatch) body = markdown.slice(fmMatch[0].length);
 
-    const tokens = markedApi.lexer(body);
+    // Scroll sync uses only the type and raw span of each top-level block.
+    // Marked normally follows this pass by tokenizing every inline span.
+    let tokens;
+    if (markedApi.Lexer?.prototype.blockTokens) {
+        const lexer = new markedApi.Lexer();
+        tokens = lexer.blockTokens(body.replace(/\r\n?/g, '\n'), lexer.tokens);
+        lexer.inlineQueue.length = 0;
+    } else {
+        tokens = markedApi.lexer(body);
+    }
     const entries = []; // { line, type }
     let lineOffset = fmLineCount;
 
@@ -9461,7 +9480,7 @@ function _buildSourceLineMap(markdown) {
         lineOffset += (token.raw.match(/\n/g) || []).length;
     }
 
-    _sourceLineMapCache = { hash, entries };
+    _sourceLineMapCache = { markdown, entries };
     return entries;
 }
 

@@ -112,8 +112,10 @@ function updateStatusBar(content) {
 function getVisiblePreviewText(previewElement) {
     if (!previewElement) return '';
 
+    const excluded = 'script, style, noscript, .speaker-notes-placeholder, [aria-hidden="true"]';
+    if (!previewElement.querySelector(excluded)) return previewElement.textContent || '';
     const clone = previewElement.cloneNode(true);
-    clone.querySelectorAll('script, style, noscript, .speaker-notes-placeholder, [aria-hidden="true"]').forEach(el => {
+    clone.querySelectorAll(excluded).forEach(el => {
         el.remove();
     });
 
@@ -124,23 +126,14 @@ function updatePreviewWordCount(previewElement = document.getElementById('previe
     const previewWordCountEl = document.getElementById('preview-word-count');
     if (!previewWordCountEl) return;
 
-    const previewText = getVisiblePreviewText(previewElement)
-        .replace(/\s+/g, ' ')
-        .trim();
-    const { words } = countWordsAndLines(previewText);
-
-    previewWordCountEl.textContent = `Preview: ${words} words`;
-    previewWordCountEl.title = 'Words in the rendered preview text';
+    updatePreviewWordCountFromText(getVisiblePreviewText(previewElement));
 }
 
 function updatePreviewWordCountFromText(text = '') {
     const previewWordCountEl = document.getElementById('preview-word-count');
     if (!previewWordCountEl) return;
 
-    const previewText = String(text || '')
-        .replace(/\s+/g, ' ')
-        .trim();
-    const { words } = countWordsAndLines(previewText);
+    const words = String(text || '').match(/\S+/g)?.length || 0;
 
     previewWordCountEl.textContent = `Preview: ${words} words`;
     previewWordCountEl.title = 'Words in the rendered preview text';

@@ -805,6 +805,40 @@ test('@required @preview preview readiness exposes committed content rather than
   await expect(appPage.locator('.preview-transition-error')).toHaveCount(0);
 });
 
+test('@required @preview paragraph edits retain the outline and accurate reading metadata', async ({ appPage }) => {
+  const file = '/virtual-workspace/reading-metadata.md';
+  const source = '# First\n\nA short paragraph.\n\n## Second\n\nFinal.';
+  await openMarkdown(appPage, file, source);
+  const result = await appPage.evaluate(async ({ file, source }) => {
+    const outline = document.getElementById('structure-list');
+    const original = outline.firstElementChild;
+    const edit = async text => window.updatePreviewAndStructure(text, { filePath: file, edited: true });
+    await edit(source.replace('short', 'longer'));
+    const keptRow = original === outline.firstElementChild;
+    await edit(source.replace('short', 'two\n\nparagraphs').replace('Second', 'Renamed'));
+    const heading = outline.lastElementChild.dataset;
+    const sample = ['# First', '', '> quote', '', '- list', '  - nested', '', '~~~', 'code', '~~~',
+      '', '| A |', '|---|', '| B |', '', '[ref]: ./target.md', '', 'Read [ref].'].join('\r\n');
+    let line = 1;
+    const expected = [];
+    for (const token of window.marked.lexer(sample)) {
+      if (token.type !== 'space') expected.push({ line, type: token.type });
+      line += (token.raw.match(/\n/g) || []).length;
+    }
+    const pane = document.createElement('div');
+    pane.innerHTML = 'one<span>two</span>&nbsp;three <i aria-hidden="true">hidden</i>';
+    window.updatePreviewWordCount(pane);
+    return { keptRow, title: heading.headingText, start: heading.startLine,
+      actual: window._buildSourceLineMap(sample), expected,
+      count: document.getElementById('preview-word-count').textContent };
+  }, { file, source });
+  expect(result.keptRow).toBe(true);
+  expect(result.title).toBe('Renamed');
+  expect(result.start).toBe('6');
+  expect(result.actual).toEqual(result.expected);
+  expect(result.count).toBe('Preview: 2 words');
+});
+
 test('@required @microfiche long documents scan as a grid and return to focused reading', async ({ appPage, electronApp }) => {
   const filePath = '/virtual-workspace/microfiche-long.md';
   const markdown = Array.from({ length: 12 }, (_, index) => (
