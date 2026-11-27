@@ -692,7 +692,7 @@ body.dark-mode .frontmatter-separator {
 
     const RENDER_CONTRACT = 'nightowl-trusted-markdown-v1';
 
-    const renderTrustedHtml = async ({
+    const renderWithCitations = async ({
         markdownContent,
         filePath = '',
         baseDir = '',
@@ -722,6 +722,12 @@ body.dark-mode .frontmatter-separator {
             }
         }
 
+        return html;
+    };
+
+    const renderTrustedHtml = async (options = {}) => {
+        let html = await renderWithCitations(options);
+        const { baseDir = '' } = options;
         const security = window.NightOwlPreviewMarkdown || window.NightOwlContentSecurity;
         if (security?.sanitizePreviewHTML) {
             html = security.sanitizePreviewHTML(html, { baseDir });
@@ -750,7 +756,7 @@ body.dark-mode .frontmatter-separator {
     } = {}) => {
         if (!previewElement) return '';
 
-        const rendered = await renderTrustedHtml({
+        const html = await renderWithCitations({
             markdownContent,
             filePath,
             baseDir,
@@ -760,17 +766,18 @@ body.dark-mode .frontmatter-separator {
             previewZoom,
             renderCitations
         });
-        const html = rendered.html;
+        let sanitized;
 
         if (window.NightOwlPreviewMarkdown?.setSanitizedHTML) {
-            window.NightOwlPreviewMarkdown.setSanitizedHTML(previewElement, html, { baseDir });
+            sanitized = window.NightOwlPreviewMarkdown.setSanitizedHTML(previewElement, html, { baseDir });
         } else if (window.NightOwlContentSecurity?.setSanitizedHTML) {
-            window.NightOwlContentSecurity.setSanitizedHTML(previewElement, html, { baseDir });
+            sanitized = window.NightOwlContentSecurity.setSanitizedHTML(previewElement, html, { baseDir });
         } else {
             // The sanitizer is a required security boundary. If startup order
             // is incomplete, show inert source rather than briefly mounting
             // active markup before the preview helper arrives.
             previewElement.textContent = html;
+            sanitized = escapeHtml(html);
         }
 
         if (typeof renderMathInContent === 'function') {
@@ -783,7 +790,7 @@ body.dark-mode .frontmatter-separator {
             updateSpeakerNotesDisplay();
         }
 
-        return html;
+        return sanitized;
     };
 
     window.TechneMarkdownRenderer = {

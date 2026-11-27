@@ -167,7 +167,9 @@ describe('nightowl-markdown-renderer plugin', () => {
     require(pluginCorePath);
 
     const previewElement = document.getElementById('preview-content');
-    await window.TechneMarkdownRenderer.renderPreview({
+    const exportSanitizer = jest.spyOn(window.NightOwlPreviewMarkdown, 'sanitizePreviewHTML');
+    const mount = jest.spyOn(window.NightOwlPreviewMarkdown, 'setSanitizedHTML');
+    const html = await window.TechneMarkdownRenderer.renderPreview({
       markdownContent: '<script>alert(1)</script>\n<a href="javascript:alert(1)" onclick="alert(1)">bad</a>',
       previewElement,
       filePath: 'test.md',
@@ -175,6 +177,9 @@ describe('nightowl-markdown-renderer plugin', () => {
       previewZoom: null
     });
 
+    expect(exportSanitizer).not.toHaveBeenCalled();
+    expect(mount).toHaveBeenCalledTimes(1);
+    expect(html).toBe(previewElement.innerHTML);
     expect(previewElement.querySelector('script')).toBeNull();
     expect(previewElement.innerHTML).not.toContain('javascript:');
     expect(previewElement.innerHTML).not.toContain('onclick');

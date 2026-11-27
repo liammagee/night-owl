@@ -143,11 +143,14 @@
       .replace(/'/g, '&#39;');
   }
 
-  function sanitizeRenderedHTML(html, options = {}) {
+  function sanitizeToTemplate(html, options, documentRef) {
     const raw = String(html == null ? '' : html);
     const activePurifier = getPurifier();
-    const documentRef = root?.document;
-    if (!activePurifier || !documentRef) return escapeHtml(raw);
+    const template = documentRef.createElement('template');
+    if (!activePurifier) {
+      template.content.appendChild(documentRef.createTextNode(raw));
+      return template;
+    }
 
     const purified = activePurifier.sanitize(raw, {
       USE_PROFILES: { html: true },
@@ -157,7 +160,6 @@
       FORBID_ATTR: ['srcdoc', 'srcset'],
       ALLOW_UNKNOWN_PROTOCOLS: true
     });
-    const template = documentRef.createElement('template');
     template.innerHTML = purified;
 
     for (const element of Array.from(template.content.querySelectorAll('*'))) {
@@ -215,16 +217,19 @@
       }
     }
 
-    return template.innerHTML;
+    return template;
+  }
+
+  function sanitizeRenderedHTML(html, options = {}) {
+    if (!root?.document) return escapeHtml(String(html ?? ''));
+    return sanitizeToTemplate(html, options, root.document).innerHTML;
   }
 
   function setSanitizedHTML(element, html, options = {}) {
     if (!element) return '';
-    const sanitized = sanitizeRenderedHTML(html, options);
-    const documentRef = element.ownerDocument || root?.document;
-    const template = documentRef.createElement('template');
-    template.innerHTML = sanitized;
-    element.replaceChildren(template.content.cloneNode(true));
+    const template = sanitizeToTemplate(html, options, element.ownerDocument || root.document);
+    const sanitized = template.innerHTML;
+    element.replaceChildren(template.content);
     return sanitized;
   }
 
