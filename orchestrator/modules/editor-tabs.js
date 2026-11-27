@@ -108,6 +108,7 @@
             this._installMonacoCancelGuard();
             this._renderTabBar();
             await this._restoreTabs();
+            window.revealOpenFileFolders?.();
         }
 
         /**
@@ -159,6 +160,7 @@
 
             this.tabs.set(filePath, tab);
             this.tabOrder.push(filePath);
+            if (!this._restoringTabs) window.revealOpenFileFolders?.([filePath]);
             if (!this._restoringTabs) this._enforceModelMemoryBudget(filePath);
             this._renderTabBar();
             this._persistTabs();
@@ -305,6 +307,7 @@
             // Move in the Map
             this.tabs.delete(oldPath);
             this.tabs.set(newPath, tab);
+            window.revealOpenFileFolders?.([newPath]);
 
             // Update order array
             const idx = this.tabOrder.indexOf(oldPath);
@@ -368,6 +371,7 @@
             // the user just looked at. Updated here — not in createTab — because
             // activateTab is the only path the user actually "used" a tab.
             tab.lastActivatedAt = Date.now();
+            if (!this._restoringTabs) window.revealOpenFileFolders?.([filePath]);
 
             // Save outgoing tab state
             if (this.activeTabPath && this.tabs.has(this.activeTabPath)) {

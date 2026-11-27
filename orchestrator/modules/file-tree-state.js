@@ -99,7 +99,32 @@
         }));
     }
 
+    function expandFileAncestors(paths, roots, expanded) {
+        const initialSize = expanded.size;
+        for (const root of roots) {
+            const windows = /^[A-Za-z]:[\\/]|^\\\\/.test(root);
+            const separator = windows && root.includes('\\') ? '\\' : '/';
+            const normalize = path => windows ? path.replace(/\\/g, '/') : path;
+            const prefix = normalize(root).replace(/\/+$/, '') + '/';
+            for (const file of paths) {
+                if (!file) continue;
+                const path = normalize(file);
+                if (!(windows ? path.toLowerCase().startsWith(prefix.toLowerCase()) : path.startsWith(prefix))) continue;
+                const parts = path.slice(prefix.length).split('/');
+                if (parts.some(part => !part || part === '.' || part === '..')) continue;
+                expanded.add(root);
+                let parent = root;
+                for (const directory of parts.slice(0, -1)) {
+                    parent += (parent.endsWith(separator) ? '' : separator) + directory;
+                    expanded.add(parent);
+                }
+            }
+        }
+        return expanded.size !== initialSize;
+    }
+
     window.NightOwlFileTreeState = {
+        expandFileAncestors,
         getClipboard,
         setClipboard,
         clearClipboard,

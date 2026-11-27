@@ -47,12 +47,13 @@ test('opening an image through history or recents never routes binary content in
         isTransitionCurrent: transition => !transition || transition.isCurrent(),
         previewRouter: { classifyFilePath }, LARGE_MARKDOWN_CHAR_THRESHOLD: 250000,
         exitPDFOnlyMode: jest.fn(), setCurrentFilePathState: jest.fn(),
-        highlightCurrentFileInTree: jest.fn(), updateBreadcrumb: jest.fn(),
+        revealOpenFileFolders: jest.fn(), highlightCurrentFileInTree: jest.fn(), updateBreadcrumb: jest.fn(),
         addToNavigationHistory: jest.fn(), addFileToRecents: jest.fn(),
         showImageViewer: jest.fn(), handleEditableFile: jest.fn(), updateAIChatContext: jest.fn()
     };
     vm.runInNewContext(source.slice(source.indexOf('async function _openFileInEditorImpl'), source.indexOf('// Layout management for PDF-only mode')), context);
     await context._openFileInEditorImpl('/images/photo.png', 'binary bytes');
+    expect(context.revealOpenFileFolders).toHaveBeenCalledWith(['/images/photo.png']);
     expect(context.showImageViewer).toHaveBeenCalledWith('/images/photo.png');
     expect(context.handleEditableFile).not.toHaveBeenCalled();
 });

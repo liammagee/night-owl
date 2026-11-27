@@ -8,6 +8,21 @@ describe('file-tree-state', () => {
     require('../../../orchestrator/modules/file-tree-state.js');
   });
 
+  test('expands only ancestors inside matching workspace roots', () => {
+    const { expandFileAncestors } = window.NightOwlFileTreeState;
+    const expanded = new Set(['/first/manual']);
+    const files = ['/first/nested/a.md', '/second/notes/deep/b.md', '/first-other/file.md', 'untitled:1'];
+    expect(expandFileAncestors(files, ['/first', '/second'], expanded)).toBe(true);
+    expect([...expanded]).toEqual(['/first/manual', '/first', '/first/nested', '/second', '/second/notes', '/second/notes/deep']);
+    expect(expandFileAncestors(files, ['/first', '/second'], expanded)).toBe(false);
+  });
+
+  test('uses native tree paths for Windows folders and drive roots', () => {
+    const expanded = new Set();
+    window.NightOwlFileTreeState.expandFileAncestors(['c:/notes/deep/a.md'], ['C:\\'], expanded);
+    expect([...expanded]).toEqual(['C:\\', 'C:\\notes', 'C:\\notes\\deep']);
+  });
+
   test('tracks active folder and updates tree highlight', () => {
     document.body.innerHTML = `
       <div class="file-tree-item folder" data-path="/workspace/a"></div>

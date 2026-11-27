@@ -305,6 +305,7 @@ const getFileClipboard = fileTreeState?.getClipboard || (() => ({ filePath: null
 const getFileClipboardPaths = fileTreeState?.getClipboardPaths || (() => []);
 const hasFileClipboardItems = fileTreeState?.hasClipboardItems || (() => false);
 const describeFileClipboard = fileTreeState?.describeClipboard || (() => '0 files');
+let fileTreeRoots = [];
 const fileTreeController = window.NightOwlFileTreeController?.createFileTreeController?.({
     requestTree: async () => {
         if (!window.electronAPI?.files?.requestFileTree) throw new Error('File capability not available');
@@ -322,6 +323,13 @@ const fileTreeController = window.NightOwlFileTreeController?.createFileTreeCont
         window.fileTreeData = fileTree;
         updateFileTreeSearchTags(fileTree);
         renderFileTreeData(fileTree);
+        const roots = (fileTree?.isMultiFolder ? fileTree.children : [fileTree])
+            .filter(node => node?.type === 'directory' || node?.type === 'folder')
+            .map(node => node.path);
+        if (roots.length !== fileTreeRoots.length || roots.some((root, i) => root !== fileTreeRoots[i])) {
+            fileTreeRoots = roots;
+            revealOpenFileFolders();
+        }
         updateAvailableFiles(fileTree);
     },
     requestSignature: () => window.electronAPI.files.getFileTreeSignature({ lazy: true, expandedPaths: [...(window.expandedFolders || [])] }),
@@ -6437,6 +6445,7 @@ async function _openFileInEditorImpl(filePath, content, options = {}) {
         if (!isTransitionCurrent(transition)) return;
         await setCurrentFilePathState(filePath, { syncMain: true });
         if (!isTransitionCurrent(transition)) return;
+        revealOpenFileFolders([filePath]);
     }
     
     // Only update UI state if this is NOT an internal link preview
@@ -9781,6 +9790,7 @@ function switchStructureView(view) {
         if (!fileTreeStatus.rendered && !fileTreeStatus.rendering) {
             renderFileTree(); // Populate the file tree view
         }
+        revealOpenFileFolders();
         startFileTreeAutoRefreshPolling();
     } else if (view === 'search') {
         structurePaneTitle.textContent = 'Search';
@@ -9841,6 +9851,13 @@ window.switchStructureView = switchStructureView;
 // --- File Tree Functions ---
 // Global state for tracking expanded folders
 window.expandedFolders = window.expandedFolders || new Set();
+
+function revealOpenFileFolders(paths = [...(window.tabManager?.tabOrder || []), window.currentFilePath]) {
+    if (window.currentStructureView !== 'file') return;
+    if (fileTreeState.expandFileAncestors(paths, fileTreeRoots, window.expandedFolders)) {
+        debouncedRenderFileTree();
+    }
+}
 
 function escapeFileTreeText(value) {
     return String(value ?? '')
