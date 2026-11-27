@@ -88,13 +88,20 @@ function register(deps) {
     try {
       
       // Get image from clipboard
-      const image = clipboard.readImage();
+      const items = await clipboard.read();
+      const item = items.find(entry => entry.types.includes('image/png'));
       
-      if (image.isEmpty()) {
+      if (!item) {
         return {
           success: false,
           error: 'No image found in clipboard'
         };
+      }
+
+      const blob = await item.getType('image/png');
+      const buffer = Buffer.from(await blob.arrayBuffer());
+      if (nativeImage.createFromBuffer(buffer).isEmpty()) {
+        return { success: false, error: 'The clipboard image could not be decoded' };
       }
 
       const baseDir = getImagesBaseDir(context);
@@ -103,9 +110,6 @@ function register(deps) {
       // Generate filename and full path
       const filename = generateImageFilename('png');
       const filePath = path.join(imagesDir, filename);
-      
-      // Get image buffer
-      const buffer = image.toPNG();
       
       // Save the image
       await fs.writeFile(filePath, buffer, { flag: 'wx' });

@@ -4503,7 +4503,7 @@ async function initializeMonacoEditor() {
                 }
             };
             
-            document.addEventListener('paste', globalPasteHandler);
+            document.addEventListener('paste', globalPasteHandler, true);
             
             // Helper function to check if text is a valid URL
             function isValidURL(text) {
@@ -4675,8 +4675,9 @@ async function initializeMonacoEditor() {
                     if (item.type.indexOf('image') !== -1) {
                         hasImage = true;
                         
-                        // Only prevent default if we have an image
+                        // Claim the native image paste before Monaco handles the event.
                         event.preventDefault();
+                        event.stopPropagation();
                         
                         try {
                             await pasteImageFromClipboard();
