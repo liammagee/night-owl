@@ -73,6 +73,38 @@ describe('shared rendered-content security policy', () => {
     expect(container.querySelector('#data').hasAttribute('href')).toBe(false);
   });
 
+  test('reuses checked prose across edits and keeps mounted nodes independent', () => {
+    const purifier = require('dompurify');
+    const sanitize = jest.spyOn(purifier, 'sanitize');
+    const pane = document.createElement('div');
+    const options = { proseCache: {}, baseDir: '/workspace' };
+    const html = Array.from({ length: 150 }, (_, i) =>
+      `<p>Paragraph ${i}: ${'prose '.repeat(100)}<a href="notes.md">notes</a></p>\n`
+    ).join('');
+    const changed = html.replace('Paragraph 80:', 'Edited paragraph:');
+    try {
+      security.setSanitizedHTML(pane, html, options);
+      expect(sanitize).toHaveBeenCalledTimes(3);
+      pane.firstChild.textContent = 'a live DOM modification';
+      sanitize.mockClear();
+      const result = security.setSanitizedHTML(pane, changed, options);
+      expect(sanitize).toHaveBeenCalledTimes(1);
+      expect(result).toBe(security.sanitizeRenderedHTML(changed, options));
+      expect(pane.innerHTML).toBe(result);
+      sanitize.mockClear();
+      security.setSanitizedHTML(pane, changed, { ...options, baseDir: '/other' });
+      expect(sanitize).toHaveBeenCalledTimes(3);
+      const table = changed.replace('Edited paragraph:', '<table><tr><td>new table</td></tr></table>');
+      sanitize.mockClear();
+      security.setSanitizedHTML(pane, table, options);
+      expect(sanitize).toHaveBeenCalledTimes(1);
+      expect(sanitize.mock.calls[0][0]).toBe(table);
+      expect(pane.innerHTML).toBe(security.sanitizeRenderedHTML(table, options));
+    } finally {
+      sanitize.mockRestore();
+    }
+  });
+
   test('resolves supported presentation images and rejects active schemes', () => {
     expect(security.resolveImageUrl('./figure.png', '/workspace/slides'))
       .toBe('file:///workspace/slides/figure.png');

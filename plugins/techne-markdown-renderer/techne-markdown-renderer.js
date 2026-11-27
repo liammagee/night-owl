@@ -743,6 +743,7 @@ body.dark-mode .frontmatter-separator {
     const renderPreview = async ({
         markdownContent,
         previewElement,
+        proseCache,
         filePath = '',
         baseDir = '',
         processAnnotations = null,
@@ -766,12 +767,13 @@ body.dark-mode .frontmatter-separator {
             previewZoom,
             renderCitations
         });
+        const mountOptions = { baseDir, proseCache };
         let sanitized;
 
         if (window.NightOwlPreviewMarkdown?.setSanitizedHTML) {
-            sanitized = window.NightOwlPreviewMarkdown.setSanitizedHTML(previewElement, html, { baseDir });
+            sanitized = window.NightOwlPreviewMarkdown.setSanitizedHTML(previewElement, html, mountOptions);
         } else if (window.NightOwlContentSecurity?.setSanitizedHTML) {
-            sanitized = window.NightOwlContentSecurity.setSanitizedHTML(previewElement, html, { baseDir });
+            sanitized = window.NightOwlContentSecurity.setSanitizedHTML(previewElement, html, mountOptions);
         } else {
             // The sanitizer is a required security boundary. If startup order
             // is incomplete, show inert source rather than briefly mounting

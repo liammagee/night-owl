@@ -179,7 +179,7 @@ describe('Code quality guardrails', () => {
     // Image paths are resolved (and percent-encoded) in one shared place.
     expect(rendererSource).not.toContain('file://${baseDir}');
     expect(pluginSource).toContain('resolvePreviewImageSource');
-    expect(pluginSource).toContain('setSanitizedHTML(previewElement, html, { baseDir })');
+    expect(pluginSource).toContain('setSanitizedHTML(previewElement, html, mountOptions)');
 
     // Toasts go through the notification center, which routes routine messages to the status bar.
     expect(rendererSource).toContain('window.NightOwlNotifications?.center');

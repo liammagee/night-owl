@@ -225,9 +225,93 @@
     return sanitizeToTemplate(html, options, root.document).innerHTML;
   }
 
+  // Only split complete, independent prose blocks. Other HTML (including raw
+  // text elements, tables, malformed tags and foreign namespaces) needs the
+  // browser's full-document parsing context. This gate never certifies HTML
+  // as safe: every new chunk still goes through the normal sanitizer.
+  function proseChunks(html) {
+    const tag = /<(\/?)([a-z][a-z0-9]*)(?: (?:href|id|class|title|start)="[^"<>]*")*>/gy;
+    const rootBlock = /^(?:p|h[1-6]|[ou]l)$/;
+    const inline = /^(?:strong|em|code|a|del)$/;
+    const stack = [];
+    const chunks = [];
+    let offset = 0;
+    let chunkStart = 0;
+    let blocks = 0;
+    while (offset < html.length) {
+      const next = html.indexOf('<', offset);
+      const parent = stack[stack.length - 1];
+      if (!parent || parent === 'ul' || parent === 'ol') {
+        if (/[^\t\n\r ]/.test(html.slice(offset, next < 0 ? html.length : next))) return null;
+      }
+      if (next < 0) break;
+      tag.lastIndex = next;
+      const match = tag.exec(html);
+      if (!match) return null;
+      const [, closing, name] = match;
+      if (closing) {
+        if (parent !== name || match[0] !== '</' + name + '>') return null;
+        stack.pop();
+      } else {
+        if (!parent) {
+          if (!rootBlock.test(name)) return null;
+          if (blocks && blocks % 64 === 0) {
+            chunks.push(html.slice(chunkStart, next));
+            chunkStart = next;
+          }
+          blocks++;
+        } else if (parent === 'ul' || parent === 'ol') {
+          if (name !== 'li') return null;
+        } else if (!inline.test(name) || (name === 'a' && stack.includes('a'))) {
+          return null;
+        }
+        if (stack.length >= 64) return null;
+        stack.push(name);
+      }
+      offset = tag.lastIndex;
+    }
+    if (stack.length || !chunks.length) return null;
+    chunks.push(html.slice(chunkStart));
+    return chunks;
+  }
+
+  const prosePreviews = new WeakMap();
+
+  function mountProseChunks(element, html, options, documentRef) {
+    const chunks = proseChunks(html);
+    if (!chunks) return null;
+    const purifier = getPurifier();
+    if (!purifier) return null;
+    const { proseCache, baseDir } = options;
+    const previous = prosePreviews.get(proseCache);
+    const reusable = previous && previous.baseDir === baseDir &&
+      previous.documentRef === documentRef && previous.purifier === purifier ? previous.entries : null;
+    const entries = new Map();
+    const fragment = documentRef.createDocumentFragment();
+    const serialized = [];
+    for (const chunk of chunks) {
+      let entry = entries.get(chunk) || reusable?.get(chunk);
+      if (!entry) {
+        const template = sanitizeToTemplate(chunk, options, documentRef);
+        entry = { template, html: template.innerHTML };
+      }
+      entries.set(chunk, entry);
+      serialized.push(entry.html);
+      fragment.appendChild(entry.template.content.cloneNode(true));
+    }
+    element.replaceChildren(fragment);
+    prosePreviews.set(proseCache, { baseDir, documentRef, purifier, entries });
+    return serialized.join('');
+  }
+
   function setSanitizedHTML(element, html, options = {}) {
     if (!element) return '';
-    const template = sanitizeToTemplate(html, options, element.ownerDocument || root.document);
+    const documentRef = element.ownerDocument || root.document;
+    if (options.proseCache && typeof options.proseCache === 'object' && typeof html === 'string' && html.length >= 65536) {
+      const mounted = mountProseChunks(element, html, options, documentRef);
+      if (mounted !== null) return mounted;
+    }
+    const template = sanitizeToTemplate(html, options, documentRef);
     const sanitized = template.innerHTML;
     element.replaceChildren(template.content);
     return sanitized;

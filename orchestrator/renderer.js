@@ -1000,6 +1000,7 @@ async function renderMarkdownPreviewRoute(context) {
         isCurrent,
         isLatest: () => transition.isLatest(),
         previewTransition: transition,
+        force: context.renderOptions?.force,
         edited: context.renderOptions?.edited
     });
 }
@@ -1230,6 +1231,7 @@ async function renderMarkdownContent(markdownContent, options = {}) {
             await window.TechneMarkdownRenderer.renderPreview({
                 markdownContent,
                 previewElement: targetElement,
+                proseCache: options.proseCache,
                 filePath,
                 baseDir,
                 processAnnotations: typeof processAnnotations === 'function' ? processAnnotations : null,
@@ -1348,9 +1350,12 @@ async function renderRegularMarkdown(markdownContent, options = {}) {
         if (!isCurrent()) return { status: 'superseded' };
     }
 
+    const proseCache = options.edited && committedPreviewBlocks?.filePath === options.currentFilePath
+        ? committedPreviewBlocks.proseCache : {};
     const staging = document.createElement('div');
     const renderResult = await renderMarkdownContent(markdownContent, {
         previewElement: staging,
+        proseCache: options.force ? undefined : proseCache,
         filePath: options.currentFilePath
     });
     if (!isCurrent()) return { status: 'superseded' };
@@ -1381,7 +1386,7 @@ async function renderRegularMarkdown(markdownContent, options = {}) {
         checkAndFixCorruptedLayout(editorPane, previewPane);
         removePreviewOverflowConstraints(isLatest);
         updateStatusBar(markdownContent);
-        committedPreviewBlocks = { filePath: options.currentFilePath, hasSharedTex, state: patch.commit() };
+        committedPreviewBlocks = { filePath: options.currentFilePath, hasSharedTex, proseCache, state: patch.commit() };
         window.currentSpeakerNotes = renderResult?.speakerNotes || [];
         // Inject source line markers for scroll sync
         _injectSourceLineAttributes(previewContent, markdownContent);
