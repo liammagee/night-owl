@@ -53,6 +53,14 @@ test('@packaged @microfiche packaged long-document preview scans and restores co
   await expect.poll(() => appPage.evaluate(() => window.previewMicrofiche.getViewState().fitMode)).toBe(true);
 
   await appPage.locator('.microfiche-frame').nth(4).click();
+  await expect(appPage.locator('#preview-content')).toHaveClass(/microfiche-active/);
+  await expect.poll(() => appPage.evaluate(() => window.previewMicrofiche.getViewState().fitMode)).toBe(false);
+  await appPage.getByRole('button', { name: 'Exit microfiche overview' }).click();
   await expect(appPage.locator('#preview-content')).not.toHaveClass(/microfiche-active/);
   await expect(appPage.locator('#preview-content')).toContainText('Packaged section 5');
+
+  await appPage.evaluate(() => window.openFileInEditor('/virtual-workspace/short.md', 'One paragraph.', { source: 'packaged-microfiche' }));
+  await appPage.getByRole('button', { name: 'Show microfiche overview' }).click();
+  await expect(appPage.locator('.microfiche-frame')).toHaveCount(1);
+  await expect(appPage.locator('.microfiche-frame')).toContainText('One paragraph.');
 });

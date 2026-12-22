@@ -16,7 +16,6 @@
     const TARGET_PAGE_WEIGHT = 2400;
     const MIN_TEXT_LENGTH = 1200;
     const MIN_BLOCK_COUNT = 6;
-    const SOURCE_INDEX_ATTRIBUTE = 'data-microfiche-source-index';
     const MIN_SCALE = 0.18;
     const MAX_SCALE = 2.5;
     const ZOOM_STEP = 1.2;
@@ -101,7 +100,7 @@
             .replace(/\s+/g, ' ')
             .trim()
             .slice(0, 80);
-        return text ? `Open frame ${index + 1}: ${text}` : `Open frame ${index + 1}`;
+        return text ? `Magnify frame ${index + 1}: ${text}` : `Magnify frame ${index + 1}`;
     }
 
     class PreviewMicrofiche {
@@ -170,8 +169,9 @@
         prepareForFile(classification = {}) {
             this.deactivate({ preservePreference: true });
             this.suspended = false;
+            this.isMarkdown = Boolean(classification.isMarkdown);
             this.eligible = Boolean(
-                classification.isMarkdown ||
+                this.isMarkdown ||
                 (!classification.isBinaryPreview &&
                     !classification.isHTML &&
                     !classification.isStructuredRecord &&
@@ -194,9 +194,9 @@
             this.currentFilePath = filePath || this.currentFilePath;
 
             const supportedRenderer = renderer === 'markdown';
-            const textLength = String(this.previewContent.textContent || '').trim().length;
-            const blockCount = Array.from(this.previewContent.childNodes).filter(isMeaningfulNode).length;
-            const longEnough = textLength >= this.minTextLength || blockCount >= this.minBlockCount;
+            const textLength = this.isMarkdown ? 0 : String(this.previewContent.textContent || '').trim().length;
+            const blockCount = this.isMarkdown ? 0 : Array.from(this.previewContent.childNodes).filter(isMeaningfulNode).length;
+            const longEnough = this.isMarkdown || textLength >= this.minTextLength || blockCount >= this.minBlockCount;
             this.eligible = Boolean(this.eligible && supportedRenderer && longEnough &&
                 !this.previewContent.querySelector('.kanban-board, .preview-transition-error'));
             this._setButtonState({ textLength, blockCount });
@@ -218,19 +218,15 @@
 
         activate() {
             if (this.active || !this.eligible || this.suspended || !this.previewContent) return false;
-            const originalNodes = Array.from(this.previewContent.childNodes).filter(isMeaningfulNode);
+            const originalNodes = Array.from(this.previewContent.childNodes);
             const pages = paginateNodes(originalNodes, this.targetPageWeight);
-            if (!pages.length) return false;
 
             this.originalScrollTop = this.previewContent.scrollTop;
             this.source = this.document.createElement('div');
             this.source.className = 'microfiche-source';
             this.source.hidden = true;
             this.source.setAttribute('aria-hidden', 'true');
-            originalNodes.forEach((node, index) => {
-                if (node.nodeType === 1) node.setAttribute(SOURCE_INDEX_ATTRIBUTE, String(index));
-                this.source.appendChild(node);
-            });
+            originalNodes.forEach(node => this.source.appendChild(node));
 
             this.shell = this.document.createElement('section');
             this.shell.className = 'microfiche-shell';
@@ -243,7 +239,7 @@
             summary.textContent = `${pages.length} frame${pages.length === 1 ? '' : 's'}`;
             const hint = this.document.createElement('span');
             hint.className = 'microfiche-hint';
-            hint.textContent = 'Drag or two-finger scroll to pan · pinch or mouse wheel to zoom · select a frame to read';
+            hint.textContent = 'Drag or two-finger scroll to pan · pinch or mouse wheel to zoom · select a frame to magnify';
 
             const controls = this.document.createElement('div');
             controls.className = 'microfiche-controls';
@@ -261,7 +257,7 @@
 
             const grid = this.document.createElement('div');
             grid.className = 'microfiche-grid';
-            grid.style.setProperty('--microfiche-columns', String(Math.max(1, Math.ceil(Math.sqrt(pages.length * 1.3)))));
+            grid.style.setProperty('--microfiche-columns', String(Math.max(1, Math.min(pages.length, Math.ceil(Math.sqrt(pages.length * 1.3))))));
             pages.forEach((page, pageIndex) => grid.appendChild(this._createFrame(page, pageIndex)));
 
             this.viewport = this.document.createElement('div');
@@ -317,9 +313,6 @@
             }
 
             const restored = Array.from(this.source.childNodes);
-            restored.forEach(node => {
-                if (node.nodeType === 1) node.removeAttribute(SOURCE_INDEX_ATTRIBUTE);
-            });
             this.previewContent.replaceChildren(...restored);
             this.previewContent.classList.remove('microfiche-active');
             this.previewContent.scrollTop = this.originalScrollTop;
@@ -370,7 +363,7 @@
             paper.append(content, number);
             frame.appendChild(paper);
 
-            const focus = () => this.focusFrame(Number(frame.dataset.sourceIndex));
+            const focus = () => this.focusFrame(frame);
             frame.addEventListener('click', event => {
                 if (this._suppressFrameClick) {
                     event.preventDefault();
@@ -662,16 +655,21 @@
             if (this.zoomInButton) this.zoomInButton.disabled = this.scale >= MAX_SCALE - 0.001;
         }
 
-        focusFrame(sourceIndex) {
-            if (!this.active || !this.source) return false;
-            const target = Array.from(this.source.childNodes)[sourceIndex] || this.source.firstElementChild;
-            this.deactivate();
-            if (!target || target.nodeType !== 1) return true;
-            this.window?.requestAnimationFrame?.(() => {
-                target.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
-                target.classList.add('microfiche-focus-target');
-                this.window?.setTimeout?.(() => target.classList.remove('microfiche-focus-target'), 1400);
-            });
+        focusFrame(frame) {
+            if (!this.active || !this.viewport) return false;
+            frame.focus({ preventScroll: true });
+            const rect = frame.getBoundingClientRect();
+            const viewport = this.viewport.getBoundingClientRect();
+            if (!rect.width || !viewport.width) return false;
+            const left = (rect.left - viewport.left - this.translateX) / this.scale;
+            const top = (rect.top - viewport.top - this.translateY) / this.scale;
+            const width = rect.width / this.scale;
+            const height = rect.height / this.scale;
+            this.scale = clamp((viewport.width - 32) / width, MIN_SCALE, MAX_SCALE);
+            this.translateX = (viewport.width - width * this.scale) / 2 - left * this.scale;
+            this.translateY = Math.max(16, (viewport.height - height * this.scale) / 2) - top * this.scale;
+            this.fitMode = false;
+            this._applyTransform();
             return true;
         }
 

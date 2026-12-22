@@ -371,7 +371,7 @@ function generateGeneralSettings() {
                     <input type="checkbox" id="quiet-routine-notifications" ${currentSettings.notifications?.quietRoutine !== false ? 'checked' : ''}>
                     <span>Show routine confirmations (saved, word wrap, mode switches) in the status bar instead of as popups</span>
                 </label>
-                <p style="color: #666; font-size: 13px; margin: 8px 0;">
+                <p style="color: var(--text-muted, #666); font-size: 13px; margin: 8px 0;">
                     Turn this on to hide toast notifications and other in-app alerts while you work.
                 </p>
             </div>
@@ -388,7 +388,7 @@ function generateGeneralSettings() {
                     </select>
                     <span>Link preview mode</span>
                 </label>
-                <p style="color: #666; font-size: 13px; margin: 8px 0;">
+                <p style="color: var(--text-muted, #666); font-size: 13px; margin: 8px 0;">
                     Choose how internal links ([[filename]]) are displayed and behave in your documents.
                 </p>
             </div>
@@ -419,10 +419,10 @@ function generatePublishingSettings() {
                     <textarea id="published-url-mappings" rows="8" style="width: 100%; box-sizing: border-box; margin-top: 6px; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-family: monospace; font-size: 12px; resize: vertical;" placeholder="/path/to/content => https://example.org/#/{contentId}">${escapeSettingsHtml(mappingText)}</textarea>
                     <small class="setting-description">Use one mapping per line. Format: local folder =&gt; URL template. Local folders can use {workingDirectory}.</small>
                 </label>
-                <p style="color: #666; font-size: 13px; margin: 8px 0;">
+                <p style="color: var(--text-muted, #666); font-size: 13px; margin: 8px 0;">
                     Templates can use {relativePath}, {htmlPath}, {htmlPathNoExt}, {slug}, {parentSlugAndSlug}, and {contentId}. Markdown paths convert to HTML for htmlPath tokens.
                 </p>
-                <p style="color: #666; font-size: 13px; margin: 8px 0;">
+                <p style="color: var(--text-muted, #666); font-size: 13px; margin: 8px 0;">
                     Example for the Machine Spirits content package: /path/to/machinespirits-content-philosophy =&gt; https://machinespirits.org/#/{contentId}
                 </p>
             </div>
@@ -481,7 +481,7 @@ function generateAppearanceSettings() {
                     <span>Blur / Bloom Tweak</span>
                 </label>
 
-                <p style="color: #666; font-size: 13px; margin: 8px 0;">
+                <p style="color: var(--text-muted, #666); font-size: 13px; margin: 8px 0;">
                     These options apply when the theme is set to Techne.
                 </p>
             </div>
@@ -524,7 +524,7 @@ function generateThemesSettings() {
                     </select>
                     <span>Presentation Template</span>
                 </label>
-                <div style="font-size: 12px; color: #666; margin-top: 5px;">
+                <div style="font-size: 12px; color: var(--text-muted, #666); margin-top: 5px;">
                     Choose the visual template for presentation mode slides
                 </div>
             </div>
@@ -541,7 +541,7 @@ function generateThemesSettings() {
                     </select>
                     <span>Preview Style</span>
                 </label>
-                <div style="font-size: 12px; color: #666; margin-top: 5px;">
+                <div style="font-size: 12px; color: var(--text-muted, #666); margin-top: 5px;">
                     Choose the visual style for the document preview pane
                 </div>
             </div>
@@ -556,7 +556,7 @@ function generateThemesSettings() {
                     </select>
                     <span>Export Style</span>
                 </label>
-                <div style="font-size: 12px; color: #666; margin-top: 5px;">
+                <div style="font-size: 12px; color: var(--text-muted, #666); margin-top: 5px;">
                     Choose the visual style for PDF and HTML exports
                 </div>
             </div>
@@ -815,14 +815,14 @@ function generateGamificationSettings() {
                     <input type="checkbox" id="gamification-enabled" ${gamificationSettings.enabled !== false ? 'checked' : ''}>
                     <span>Animate the Library of Babel overlay</span>
                 </label>
-                <p style="color: #666; font-size: 13px; margin: 8px 0;">
+                <p style="color: var(--text-muted, #666); font-size: 13px; margin: 8px 0;">
                     Channel your words into lexicon shards, awaken stacks, and unlock quiet lore instead of loud rewards.
                 </p>
                 <label>
                     <input type="checkbox" id="room-generation" ${gamificationSettings.roomGeneration === true ? 'checked' : ''}>
                     <span>Generate Library rooms while writing</span>
                 </label>
-                <p style="color: #666; font-size: 13px; margin: 8px 0;">
+                <p style="color: var(--text-muted, #666); font-size: 13px; margin: 8px 0;">
                     Off by default. Existing rooms are preserved. Turning this off stops room generation immediately; restart NightOwl after turning it on.
                 </p>
             </div>
@@ -914,17 +914,17 @@ function generateGamificationSettings() {
             <div class="settings-group">
                 <label>
                     <button type="button" class="btn btn-error" onclick="clearGamificationData()">Clear All Gamification Data</button>
-                    <span style="color: #666; font-size: 12px;">This will reset all streaks, lore fragments, and sigils</span>
+                    <span style="color: var(--text-muted, #666); font-size: 12px;">This will reset all streaks, lore fragments, and sigils</span>
                 </label>
                 <label>
                     <button type="button" class="btn btn-primary" onclick="exportGamificationData()">Export Gamification Data</button>
-                    <span style="color: #666; font-size: 12px;">Download your writing statistics and achievements</span>
+                    <span style="color: var(--text-muted, #666); font-size: 12px;">Download your writing statistics and achievements</span>
                 </label>
             </div>
         </div>
         
         <div class="settings-section">
-            <p style="color: #666; font-size: 12px; line-height: 1.4;">
+            <p style="color: var(--text-muted, #666); font-size: 12px; line-height: 1.4;">
                 <strong>Research Foundation:</strong> These gamification features are based on research from Deci & Ryan (Self-Determination Theory), 
                 Csikszentmihalyi (Flow Theory), James Clear (Atomic Habits), BJ Fogg (Tiny Habits), and Francesco Cirillo (Pomodoro Technique).
             </p>
@@ -936,7 +936,7 @@ function generateAISettings() {
     return `
         <div class="settings-section">
             <h3>AI Companion Behavior</h3>
-            <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
+            <p style="color: var(--text-muted, #666); font-size: 13px; margin-bottom: 15px;">
                 Configure how the AI writing companion interacts with you while writing.
             </p>
             <div class="settings-group">
@@ -944,7 +944,7 @@ function generateAISettings() {
                     <input type="checkbox" id="ai-companion-show-response-notifications" ${currentSettings?.aiCompanion?.showResponseNotifications !== false ? 'checked' : ''}>
                     <span>Show "Ash has responded!" notifications</span>
                 </label>
-                <p style="color: #666; font-size: 12px; margin-left: 20px; margin-top: 5px;">
+                <p style="color: var(--text-muted, #666); font-size: 12px; margin-left: 20px; margin-top: 5px;">
                     When disabled, Ash will still provide feedback popups but won't show notification messages about responses.
                 </p>
             </div>
@@ -957,7 +957,7 @@ function generateAISettings() {
                     🔄 Refresh
                 </button>
             </div>
-            <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
+            <p style="color: var(--text-muted, #666); font-size: 13px; margin-bottom: 15px;">
                 Configure different AI assistants for different purposes. Ash provides quick writing feedback, while Dr. Chen offers deep dialogue and analysis.
             </p>
             
@@ -1008,7 +1008,7 @@ function generateAISettings() {
                                 Use Default Prompt
                             </button>
                         </div>
-                        <div style="font-size: 11px; color: #666; margin-top: 4px;">
+                        <div style="font-size: 11px; color: var(--text-muted, #666); margin-top: 4px;">
                             Customize Ash's personality and behavior. This prompt defines how Ash responds and interacts.
                         </div>
                     </label>
@@ -1056,7 +1056,7 @@ function generateAISettings() {
                                 Use Default Prompt
                             </button>
                         </div>
-                        <div style="font-size: 11px; color: #666; margin-top: 4px;">
+                        <div style="font-size: 11px; color: var(--text-muted, #666); margin-top: 4px;">
                             Customize Dr. Chen's personality and behavior. This prompt defines how Dr. Chen responds and engages in philosophical dialogue.
                         </div>
                     </label>
@@ -1066,14 +1066,14 @@ function generateAISettings() {
             <div class="settings-section">
                 <h3>Provider Routing</h3>
                 <div class="settings-group">
-                    <p style="font-size: 12px; color: #666; margin: 0 0 8px;">
+                    <p style="font-size: 12px; color: var(--text-muted, #666); margin: 0 0 8px;">
                         Auto routing uses Codex CLI first and Claude CLI second. CLI subprocesses run without inherited API keys, without tool access, and in an isolated read-only workspace.
                     </p>
                     <label>
                         <input type="checkbox" id="ai-allow-api-fallback" ${currentSettings.ai?.allowApiFallback === true ? 'checked' : ''}>
                         <span>Allow automatic fallback to configured API providers</span>
                     </label>
-                    <div style="font-size: 11px; color: #666; margin-left: 20px;">
+                    <div style="font-size: 11px; color: var(--text-muted, #666); margin-left: 20px;">
                         Off by default. Named API providers can still be selected explicitly; enabling fallback may incur API charges.
                     </div>
                 </div>
@@ -1086,7 +1086,7 @@ function generateAISettings() {
                         <input type="text" id="tutor-stub-repository-path" value="${escapeSettingsHtml(currentSettings.ai?.tutorStub?.repositoryPath || '')}" placeholder="Auto-detect ../machinespirits-eval" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
                         <span>Repository path</span>
                     </label>
-                    <div style="font-size: 11px; color: #666; margin-top: 4px;">
+                    <div style="font-size: 11px; color: var(--text-muted, #666); margin-top: 4px;">
                         Leave blank to auto-detect machinespirits-eval. Launch the stateful tutor from the Assistant terminal using the <strong>tutor</strong> button.
                     </div>
                 </div>
@@ -1100,10 +1100,10 @@ function generateAISettings() {
                         <input type="text" id="local-ai-url" value="${currentSettings.ai?.localAIUrl || 'http://localhost:1234/'}" placeholder="http://localhost:1234/" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
                         <span>Local AI Server URL</span>
                     </label>
-                    <div style="font-size: 11px; color: #666; margin-top: 4px;">
+                    <div style="font-size: 11px; color: var(--text-muted, #666); margin-top: 4px;">
                         URL for your local AI server (OpenAI-compatible API). Include the trailing slash.
                     </div>
-                    <div style="font-size: 11px; color: #666; margin-top: 8px;">
+                    <div style="font-size: 11px; color: var(--text-muted, #666); margin-top: 8px;">
                         <strong>Note:</strong> This setting applies when either assistant uses "Local AI" provider.
                     </div>
                 </div>
@@ -1135,7 +1135,7 @@ function generateAISettings() {
                     <button type="button" onclick="browseSystemPromptFile()">Browse...</button>
                 </div>
                 
-                <div id="default-prompt-preview" style="display: ${(!currentSettings.ai?.systemPromptSource || currentSettings.ai?.systemPromptSource === 'default') ? 'block' : 'none'}; margin-top: 10px; padding: 8px; background: #f9f9f9; border-radius: 4px; font-size: 11px; color: #666;">
+                <div id="default-prompt-preview" style="display: ${(!currentSettings.ai?.systemPromptSource || currentSettings.ai?.systemPromptSource === 'default') ? 'block' : 'none'}; margin-top: 10px; padding: 8px; background: #f9f9f9; border-radius: 4px; font-size: 11px; color: var(--text-muted, #666);">
                     <strong>Default:</strong> You are a helpful assistant integrated into a Markdown editor for Hegelian philosophy and pedagogy. Provide thoughtful, educational responses.
                 </div>
             </div>
@@ -1160,10 +1160,10 @@ function generateAISettings() {
                     <input type="checkbox" id="ai-allow-remote-document-context" ${currentSettings.ai?.allowRemoteDocumentContext !== false ? 'checked' : ''}>
                     <span>Allow remote providers to receive document context for AI edits</span>
                 </label>
-                <div style="margin-left: 20px; font-size: 11px; color: #666; margin-top: 2px;">
+                <div style="margin-left: 20px; font-size: 11px; color: var(--text-muted, #666); margin-top: 2px;">
                     When disabled, reviewable document edits remain available only with an explicitly configured local provider.
                 </div>
-                <div style="margin-left: 20px; font-size: 11px; color: #666; margin-top: 2px;">
+                <div style="margin-left: 20px; font-size: 11px; color: var(--text-muted, #666); margin-top: 2px;">
                     Real-time flow detection, contextual feedback, and intelligent writing insights
                 </div>
                 
@@ -1174,14 +1174,14 @@ function generateAISettings() {
                         <option value="recent_text_only" ${currentSettings.ai?.companionContextScope === 'recent_text_only' ? 'selected' : ''}>Recent Text Only</option>
                         <option value="selected_text_only" ${currentSettings.ai?.companionContextScope === 'selected_text_only' ? 'selected' : ''}>Selected Text Only</option>
                     </select>
-                    <div style="font-size: 10px; color: #666; margin-top: 3px;">
+                    <div style="font-size: 10px; color: var(--text-muted, #666); margin-top: 3px;">
                         Controls how much context the AI writing companion uses for feedback
                     </div>
                     
                     <div style="margin-top: 8px;">
                         <label style="display: block; margin-bottom: 3px; font-size: 12px; color: #333;">Max Document Length:</label>
                         <input type="number" id="ai-companion-max-context" value="${currentSettings.ai?.companionMaxContextLength || 10000}" min="1000" max="50000" step="1000" style="width: 100%; padding: 4px; border: 1px solid #ccc; border-radius: 4px; font-size: 11px;">
-                        <div style="font-size: 10px; color: #666; margin-top: 2px;">
+                        <div style="font-size: 10px; color: var(--text-muted, #666); margin-top: 2px;">
                             Maximum characters to send as context (for performance)
                         </div>
                     </div>
@@ -1189,7 +1189,7 @@ function generateAISettings() {
                     <div style="margin-top: 8px;">
                         <label style="display: block; margin-bottom: 3px; font-size: 12px; color: #333;">Minimum Characters for AI Feedback:</label>
                         <input type="number" id="ai-companion-character-threshold" value="${currentSettings.ai?.companionCharacterThreshold || 500}" min="100" max="2000" step="100" style="width: 100%; padding: 4px; border: 1px solid #ccc; border-radius: 4px; font-size: 11px;">
-                        <div style="font-size: 10px; color: #666; margin-top: 2px;">
+                        <div style="font-size: 10px; color: var(--text-muted, #666); margin-top: 2px;">
                             Characters to type before AI can provide feedback (prevents frequent interruptions)
                         </div>
                     </div>
@@ -1197,7 +1197,7 @@ function generateAISettings() {
                     <div style="margin-top: 8px;">
                         <label style="display: block; margin-bottom: 3px; font-size: 12px; color: #333;">Minimum Words for AI Feedback:</label>
                         <input type="number" id="ai-companion-word-threshold" value="${currentSettings.ai?.companionWordThreshold || 10}" min="5" max="50" step="5" style="width: 100%; padding: 4px; border: 1px solid #ccc; border-radius: 4px; font-size: 11px;">
-                        <div style="font-size: 10px; color: #666; margin-top: 2px;">
+                        <div style="font-size: 10px; color: var(--text-muted, #666); margin-top: 2px;">
                             Words to type before AI can provide feedback (alternative to character count)
                         </div>
                     </div>
@@ -1205,7 +1205,7 @@ function generateAISettings() {
                     <div style="margin-top: 8px;">
                         <label style="display: block; margin-bottom: 3px; font-size: 12px; color: #333;">AI Cooldown Period (seconds):</label>
                         <input type="number" id="ai-companion-cooldown-period" value="${(currentSettings.ai?.companionCooldownPeriod || 30000) / 1000}" min="10" max="300" step="10" style="width: 100%; padding: 4px; border: 1px solid #ccc; border-radius: 4px; font-size: 11px;">
-                        <div style="font-size: 10px; color: #666; margin-top: 2px;">
+                        <div style="font-size: 10px; color: var(--text-muted, #666); margin-top: 2px;">
                             Minimum time between AI feedback messages (prevents API spam)
                         </div>
                     </div>
@@ -1220,7 +1220,7 @@ function generateAISettings() {
                     <input type="checkbox" id="ai-verbose-logging" ${currentSettings.ai?.verboseLogging ? 'checked' : ''}>
                     <span>Verbose API Logging</span>
                 </label>
-                <div style="margin-top: 5px; font-size: 11px; color: #666; margin-left: 20px;">
+                <div style="margin-top: 5px; font-size: 11px; color: var(--text-muted, #666); margin-left: 20px;">
                     When enabled, logs full messages and responses to console.<br>
                     When disabled, logs only previews to reduce log size.
                 </div>
@@ -1238,7 +1238,7 @@ function generateAIPromptsSettings() {
     return `
         <div class="settings-section">
             <h3>Custom AI Prompts</h3>
-            <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
+            <p style="color: var(--text-muted, #666); font-size: 13px; margin-bottom: 15px;">
                 Legacy prompt templates used by writing actions. Use <code>{content}</code> to insert selected text or document content, and <code>{statistics}</code> for document statistics.
             </p>
             
@@ -1255,7 +1255,7 @@ function generateAIPromptsSettings() {
         
         <div class="settings-section">
             <h3>Template Variables</h3>
-            <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
+            <p style="color: var(--text-muted, #666); font-size: 13px; margin-bottom: 15px;">
                 Use these template variables in your custom prompts:
             </p>
             <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; font-family: monospace; font-size: 12px;">
@@ -1268,7 +1268,7 @@ function generateAIPromptsSettings() {
         
         <div class="settings-section">
             <h3>Example Commands</h3>
-            <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
+            <p style="color: var(--text-muted, #666); font-size: 13px; margin-bottom: 15px;">
                 Here are some useful command examples you can create:
             </p>
             <div style="background: #f0f8ff; padding: 15px; border-radius: 8px; font-size: 13px;">
@@ -1291,7 +1291,7 @@ function populateSlashCommands() {
     container.innerHTML = '';
     
     if (Object.keys(slashCommands).length === 0) {
-        container.innerHTML = '<p style="color: #666; font-style: italic;">No slash commands configured. Click "Add New Command" to create one.</p>';
+        container.innerHTML = '<p style="color: var(--text-muted, #666); font-style: italic;">No slash commands configured. Click "Add New Command" to create one.</p>';
         return;
     }
     
@@ -1335,7 +1335,7 @@ function populateSlashCommands() {
             
             <div>
                 <label style="display: block; margin-bottom: 5px; font-weight: bold; font-size: 12px;">Prompt Template:</label>
-                <div style="font-size: 11px; color: #666; margin-bottom: 5px;">
+                <div style="font-size: 11px; color: var(--text-muted, #666); margin-bottom: 5px;">
                     Use <code>{content}</code> for selected text/document content, <code>{statistics}</code> for document statistics.
                 </div>
                 <textarea onchange="updateSlashCommand('${command}', 'prompt', this.value)"
@@ -1413,18 +1413,7 @@ async function removeSlashCommand(command) {
 
 function generateTTSSettings() {
     const ttsSettings = currentSettings.tts || {};
-    const lemonfoxSettings = ttsSettings.lemonfox || {};
     const webSpeechSettings = ttsSettings.webSpeech || {};
-    const lemonfoxVoices = [
-        'heart', 'bella', 'michael', 'alloy', 'aoede', 'kore', 'jessica', 'nicole', 'nova', 'river',
-        'sarah', 'sky', 'echo', 'eric', 'fenrir', 'liam', 'onyx', 'puck', 'adam', 'santa',
-        'alice', 'emma', 'isabella', 'lily', 'daniel', 'fable', 'george', 'lewis'
-    ];
-    const selectedVoice = lemonfoxSettings.voice || 'heart';
-    const voiceOptions = lemonfoxVoices.map(voice =>
-        `<option value="${voice}" ${selectedVoice === voice ? 'selected' : ''}>${voice.charAt(0).toUpperCase() + voice.slice(1)}</option>`
-    ).join('');
-    
     return `
         <div class="settings-section">
             <h3>General TTS Settings</h3>
@@ -1432,14 +1421,6 @@ function generateTTSSettings() {
                 <label>
                     <input type="checkbox" id="tts-enabled" ${ttsSettings.enabled ? 'checked' : ''}>
                     <span>Enable TTS in Presentation Mode</span>
-                </label>
-                <label>
-                    <select id="tts-provider">
-                        <option value="auto" ${ttsSettings.provider === 'auto' ? 'selected' : ''}>Auto (Prefer Lemonfox.ai)</option>
-                        <option value="lemonfox" ${ttsSettings.provider === 'lemonfox' ? 'selected' : ''}>Lemonfox.ai Only</option>
-                        <option value="webspeech" ${ttsSettings.provider === 'webspeech' ? 'selected' : ''}>Web Speech API Only</option>
-                    </select>
-                    <span>TTS Provider</span>
                 </label>
             </div>
         </div>
@@ -1467,76 +1448,7 @@ function generateTTSSettings() {
         </div>
         
         <div class="settings-section">
-            <h3>Lemonfox.ai Settings</h3>
-            <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
-                High-quality neural voices powered by Lemonfox.ai. Keys are stored with the operating system's secure credential service, or may be supplied through LEMONFOX_API_KEY.
-            </p>
-            <div class="settings-group">
-                <label>
-                    <input type="password" id="tts-lemonfox-api-key" autocomplete="off" placeholder="Lemonfox API key">
-                    <span>API key (never shown after saving)</span>
-                </label>
-                <div class="settings-inline-actions">
-                    <button type="button" id="tts-lemonfox-save-key">Save key securely</button>
-                    <button type="button" id="tts-lemonfox-remove-key">Remove saved key</button>
-                    <button type="button" id="tts-lemonfox-test">Generate test phrase</button>
-                </div>
-                <p id="tts-lemonfox-status" role="status" aria-live="polite">Checking Lemonfox configuration…</p>
-                <label>
-                    <select id="tts-lemonfox-voice">
-                        ${voiceOptions}
-                    </select>
-                    <span>Voice</span>
-                </label>
-                <label>
-                    <select id="tts-lemonfox-language">
-                        <option value="en-us" ${lemonfoxSettings.language === 'en-us' ? 'selected' : ''}>English (US)</option>
-                        <option value="en-gb" ${lemonfoxSettings.language === 'en-gb' ? 'selected' : ''}>English (UK)</option>
-                        <option value="es" ${lemonfoxSettings.language === 'es' ? 'selected' : ''}>Spanish</option>
-                        <option value="fr" ${lemonfoxSettings.language === 'fr' ? 'selected' : ''}>French</option>
-                        <option value="it" ${lemonfoxSettings.language === 'it' ? 'selected' : ''}>Italian</option>
-                        <option value="pt-br" ${lemonfoxSettings.language === 'pt-br' ? 'selected' : ''}>Portuguese (Brazil)</option>
-                        <option value="ja" ${lemonfoxSettings.language === 'ja' ? 'selected' : ''}>Japanese</option>
-                        <option value="zh" ${lemonfoxSettings.language === 'zh' ? 'selected' : ''}>Chinese</option>
-                        <option value="hi" ${lemonfoxSettings.language === 'hi' ? 'selected' : ''}>Hindi</option>
-                    </select>
-                    <span>Language</span>
-                </label>
-                <label>
-                    <select id="tts-lemonfox-region">
-                        <option value="global" ${lemonfoxSettings.region !== 'eu' ? 'selected' : ''}>Global API</option>
-                        <option value="eu" ${lemonfoxSettings.region === 'eu' ? 'selected' : ''}>European Union API</option>
-                    </select>
-                    <span>Processing region</span>
-                </label>
-                <label>
-                    <input type="range" id="tts-lemonfox-speed" min="0.5" max="4.0" step="0.1" value="${lemonfoxSettings.speed || 1.0}">
-                    <span>Speech Speed (${lemonfoxSettings.speed || 1.0}x)</span>
-                </label>
-                <label>
-                    <select id="tts-lemonfox-format">
-                        <option value="mp3" ${lemonfoxSettings.response_format === 'mp3' ? 'selected' : ''}>MP3</option>
-                        <option value="opus" ${lemonfoxSettings.response_format === 'opus' ? 'selected' : ''}>Opus</option>
-                        <option value="aac" ${lemonfoxSettings.response_format === 'aac' ? 'selected' : ''}>AAC</option>
-                        <option value="flac" ${lemonfoxSettings.response_format === 'flac' ? 'selected' : ''}>FLAC</option>
-                        <option value="wav" ${lemonfoxSettings.response_format === 'wav' ? 'selected' : ''}>WAV</option>
-                        <option value="ogg" ${lemonfoxSettings.response_format === 'ogg' ? 'selected' : ''}>OGG</option>
-                        <option value="pcm" ${lemonfoxSettings.response_format === 'pcm' ? 'selected' : ''}>PCM</option>
-                    </select>
-                    <span>Audio Format</span>
-                </label>
-                <label>
-                    <input type="checkbox" id="tts-lemonfox-timestamps" ${lemonfoxSettings.word_timestamps ? 'checked' : ''}>
-                    <span>Include word timestamps (English only)</span>
-                </label>
-            </div>
-        </div>
-        
-        <div class="settings-section">
             <h3>Web Speech API Settings</h3>
-            <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
-                Fallback to browser's built-in text-to-speech when Lemonfox.ai is not available.
-            </p>
             <div class="settings-group">
                 <label>
                     <input type="range" id="tts-webspeech-rate" min="0.1" max="10" step="0.1" value="${webSpeechSettings.rate || 1.0}">
@@ -1703,7 +1615,7 @@ function generateVisualizationSettings() {
     return `
         <div class="settings-section">
             <h3>File Filtering for Network/Graph/Circle Views</h3>
-            <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
+            <p style="color: var(--text-muted, #666); font-size: 13px; margin-bottom: 15px;">
                 Control which files are included in visualization views (Network, Graph, Circle). 
                 Use glob patterns like <code>**/*.md</code> to include all markdown files or <code>**/test/**</code> to exclude test directories.
             </p>
@@ -1712,13 +1624,13 @@ function generateVisualizationSettings() {
                 <label>
                     <span>Include Patterns (one per line)</span>
                     <textarea id="viz-include-patterns" rows="4" style="width: 100%; font-family: monospace; font-size: 12px; margin-top: 5px; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">${includePatterns.join('\\n')}</textarea>
-                    <small style="color: #666; font-size: 11px;">Examples: **/*.md, lectures/**/*.md, *.markdown</small>
+                    <small style="color: var(--text-muted, #666); font-size: 11px;">Examples: **/*.md, lectures/**/*.md, *.markdown</small>
                 </label>
                 
                 <label style="margin-top: 15px;">
                     <span>Exclude Patterns (one per line)</span>
                     <textarea id="viz-exclude-patterns" rows="6" style="width: 100%; font-family: monospace; font-size: 12px; margin-top: 5px; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">${excludePatterns.join('\\n')}</textarea>
-                    <small style="color: #666; font-size: 11px;">Examples: **/test/**, **/tests/**, HELP.md, README.md, **/*.tmp</small>
+                    <small style="color: var(--text-muted, #666); font-size: 11px;">Examples: **/test/**, **/tests/**, HELP.md, README.md, **/*.tmp</small>
                 </label>
             </div>
         </div>
@@ -1738,7 +1650,7 @@ function generateVisualizationSettings() {
                 
                 <div style="margin-top: 15px;">
                     <button type="button" class="btn btn-warning" onclick="clearVisualizationCache()">Clear Summary Cache</button>
-                    <small style="color: #666; font-size: 11px; margin-left: 10px;">Clears all cached AI summaries</small>
+                    <small style="color: var(--text-muted, #666); font-size: 11px; margin-left: 10px;">Clears all cached AI summaries</small>
                 </div>
             </div>
         </div>
@@ -2228,26 +2140,12 @@ function addSettingsEventListeners(category) {
 function setupTTSEventListeners() {
     // General TTS settings
     const ttsEnabled = document.getElementById('tts-enabled');
-    const ttsProvider = document.getElementById('tts-provider');
     
     // Behavior settings
     const autoSpeak = document.getElementById('tts-auto-speak');
     const stopOnSlideChange = document.getElementById('tts-stop-on-slide-change');
     const cleanMarkdown = document.getElementById('tts-clean-markdown');
     const speakSpeakerNotes = document.getElementById('tts-speak-speaker-notes');
-    
-    // Lemonfox settings
-    const lemonfoxVoice = document.getElementById('tts-lemonfox-voice');
-    const lemonfoxLanguage = document.getElementById('tts-lemonfox-language');
-    const lemonfoxSpeed = document.getElementById('tts-lemonfox-speed');
-    const lemonfoxFormat = document.getElementById('tts-lemonfox-format');
-    const lemonfoxTimestamps = document.getElementById('tts-lemonfox-timestamps');
-    const lemonfoxRegion = document.getElementById('tts-lemonfox-region');
-    const lemonfoxApiKey = document.getElementById('tts-lemonfox-api-key');
-    const lemonfoxSaveKey = document.getElementById('tts-lemonfox-save-key');
-    const lemonfoxRemoveKey = document.getElementById('tts-lemonfox-remove-key');
-    const lemonfoxTest = document.getElementById('tts-lemonfox-test');
-    const lemonfoxStatus = document.getElementById('tts-lemonfox-status');
     
     // Web Speech settings
     const webSpeechRate = document.getElementById('tts-webspeech-rate');
@@ -2288,12 +2186,6 @@ function setupTTSEventListeners() {
         });
     }
     
-    if (ttsProvider) {
-        ttsProvider.addEventListener('change', (e) => {
-            saveTTSSettings({ provider: e.target.value });
-        });
-    }
-    
     // Behavior settings
     if (autoSpeak) {
         autoSpeak.addEventListener('change', (e) => {
@@ -2318,114 +2210,6 @@ function setupTTSEventListeners() {
             saveTTSSettings({ speakSpeakerNotes: e.target.checked });
         });
     }
-    
-    // Lemonfox settings
-    if (lemonfoxVoice) {
-        lemonfoxVoice.addEventListener('change', (e) => {
-            saveTTSSettings({ lemonfox: { voice: e.target.value } });
-        });
-    }
-    
-    if (lemonfoxLanguage) {
-        lemonfoxLanguage.addEventListener('change', (e) => {
-            saveTTSSettings({ lemonfox: { language: e.target.value } });
-        });
-    }
-    
-    if (lemonfoxSpeed) {
-        lemonfoxSpeed.addEventListener('input', (e) => {
-            const speed = parseFloat(e.target.value);
-            const label = e.target.nextElementSibling;
-            if (label) label.textContent = `Speech Speed (${speed}x)`;
-            saveTTSSettings({ lemonfox: { speed } });
-        });
-    }
-    
-    if (lemonfoxFormat) {
-        lemonfoxFormat.addEventListener('change', (e) => {
-            saveTTSSettings({ lemonfox: { response_format: e.target.value } });
-        });
-    }
-    
-    if (lemonfoxTimestamps) {
-        lemonfoxTimestamps.addEventListener('change', (e) => {
-            saveTTSSettings({ lemonfox: { word_timestamps: e.target.checked } });
-        });
-    }
-
-    if (lemonfoxRegion) {
-        lemonfoxRegion.addEventListener('change', (e) => {
-            saveTTSSettings({ lemonfox: { region: e.target.value } });
-        });
-    }
-
-    async function refreshLemonfoxStatus(message = '') {
-        if (!lemonfoxStatus) return;
-        try {
-            const status = await window.electronAPI.speech.credentialStatus();
-            if (!status.success) throw new Error(status.error || 'Configuration check failed.');
-            const source = status.source === 'environment' ? 'launch environment' : 'secure storage';
-            lemonfoxStatus.textContent = message || (status.configured
-                ? `Lemonfox is configured through ${source}.`
-                : status.canStoreSecurely
-                    ? 'No Lemonfox key is configured.'
-                    : 'Secure credential storage is unavailable on this system.');
-            if (lemonfoxRemoveKey) lemonfoxRemoveKey.disabled = !status.configured || status.source === 'environment';
-        } catch (error) {
-            lemonfoxStatus.textContent = error.message;
-        }
-    }
-
-    if (lemonfoxSaveKey) {
-        lemonfoxSaveKey.addEventListener('click', async () => {
-            const apiKey = lemonfoxApiKey?.value || '';
-            lemonfoxSaveKey.disabled = true;
-            const result = await window.electronAPI.speech.setApiKey({ apiKey });
-            lemonfoxSaveKey.disabled = false;
-            if (result.success) {
-                if (lemonfoxApiKey) lemonfoxApiKey.value = '';
-                await refreshLemonfoxStatus('Lemonfox key saved securely.');
-                window.NightOwlCapabilities?.check?.({ force: true });
-            } else {
-                lemonfoxStatus.textContent = result.error || 'Could not save the Lemonfox key.';
-            }
-        });
-    }
-
-    if (lemonfoxRemoveKey) {
-        lemonfoxRemoveKey.addEventListener('click', async () => {
-            const result = await window.electronAPI.speech.deleteApiKey();
-            await refreshLemonfoxStatus(result.success ? 'Saved Lemonfox key removed.' : result.error);
-            window.NightOwlCapabilities?.check?.({ force: true });
-        });
-    }
-
-    if (lemonfoxTest) {
-        lemonfoxTest.addEventListener('click', async () => {
-            lemonfoxTest.disabled = true;
-            if (lemonfoxStatus) lemonfoxStatus.textContent = 'Generating a short test phrase…';
-            const result = await window.electronAPI.speech.testConnection({
-                voice: lemonfoxVoice?.value,
-                language: lemonfoxLanguage?.value,
-                speed: Number(lemonfoxSpeed?.value || 1),
-                region: lemonfoxRegion?.value
-            });
-            lemonfoxTest.disabled = false;
-            if (result.success) {
-                const audio = new Audio(`data:audio/mpeg;base64,${result.audioData}`);
-                try {
-                    await audio.play();
-                    if (lemonfoxStatus) lemonfoxStatus.textContent = result.message;
-                } catch (error) {
-                    if (lemonfoxStatus) lemonfoxStatus.textContent = `Test audio was generated but could not play: ${error.message}`;
-                }
-            } else if (lemonfoxStatus) {
-                lemonfoxStatus.textContent = result.error || 'Lemonfox test failed.';
-            }
-        });
-    }
-
-    refreshLemonfoxStatus();
     
     // Web Speech settings
     if (webSpeechRate) {

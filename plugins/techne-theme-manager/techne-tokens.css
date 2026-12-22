@@ -45,7 +45,7 @@
     --techne-glass-border: rgba(255, 255, 255, 0.18);
 }
 
-body.techne-dark {
+body.techne-dark:not([data-techne-theme="solarized-dark"]) {
     /* Surfaces */
     --techne-bg: #18181b;
     --techne-surface: #242428;

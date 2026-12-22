@@ -99,11 +99,35 @@
       { token: 'delimiter', foreground: textToken }
     ];
 
+    const added = readThemeVar(styles, ['--diff-added'], '');
+    const removed = readThemeVar(styles, ['--diff-removed'], '');
+    const diffColors = added && removed ? {
+      'diffEditor.insertedLineBackground': added + '26',
+      'diffEditor.removedLineBackground': removed + '26',
+      'diffEditor.insertedTextBackground': added + '45',
+      'diffEditor.removedTextBackground': removed + '45',
+      'diffEditorGutter.insertedLineBackground': added + '38',
+      'diffEditorGutter.removedLineBackground': removed + '38',
+      'diffEditorOverview.insertedForeground': added,
+      'diffEditorOverview.removedForeground': removed,
+      'diffEditor.diagonalFill': border,
+      'menu.background': surface,
+      'menu.foreground': foreground,
+      'menu.selectionBackground': readThemeVar(styles, ['--techne-selection-bg'], surface),
+      'menu.selectionForeground': foreground,
+      'menu.separatorBackground': border,
+      'menu.border': border,
+      'editorHoverWidget.background': surface,
+      'editorHoverWidget.foreground': foreground,
+      'editorHoverWidget.border': border
+    } : {};
+
     return {
       base: isDark ? 'vs-dark' : 'vs',
       inherit: true,
       rules: language === 'bibtex' ? bibtexRules : markdownRules,
       colors: {
+        ...diffColors,
         'editor.background': background,
         'editor.foreground': foreground,
         'editor.lineHighlightBackground': surface,

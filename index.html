@@ -4782,12 +4782,13 @@
                             <button id="preview-source-btn" class="preview-toolbar-btn" title="Toggle Source View">{ }</button>
                             <button id="preview-fullscreen-btn" class="preview-fullscreen-toggle" title="Toggle Fullscreen (F11)">⛶</button>
                             <div id="preview-content"></div>
-                            <div id="preview-source-toolbar" class="preview-source-toolbar" style="display: none;">
+                            <div id="preview-source-toolbar" class="preview-source-toolbar nightowl-ui-hidden">
+                                <button id="preview-source-back" class="preview-source-toolbar-btn" type="button">Back to preview</button>
                                 <span id="preview-source-filepath" class="preview-source-filepath" title="Current file shown in source view">Current Editor</span>
                                 <button id="preview-source-open-btn" class="preview-source-toolbar-btn" title="Open a file as read-only reference">Open…</button>
                                 <button id="preview-source-sync-toggle" class="preview-source-toolbar-btn active" title="Toggle sync to editor">⇅ Sync</button>
                             </div>
-                            <pre id="preview-source" class="preview-source-view" style="display: none;"></pre>
+                            <pre id="preview-source" class="preview-source-view nightowl-ui-hidden"></pre>
                         </div>
                         <div id="chat-pane" class="content-pane terminal-chat assistant-terminal-pane" style="display: none;">
                             <div class="terminal-header assistant-terminal-header">

@@ -625,6 +625,65 @@ body.dark-mode .frontmatter-separator {
         });
     };
 
+    async function renderNestedDocuments(html, options) {
+        const template = document.createElement('template');
+        template.innerHTML = html;
+        const state = options.nestedState || { count: 0, remaining: 2 * 1024 * 1024 };
+        const ancestors = [...(options.ancestors || []), options.filePath];
+        const entries = [];
+        for (const paragraph of template.content.querySelectorAll('p')) {
+            if (paragraph.childElementCount || paragraph.closest('pre, code')) continue;
+            const match = /^!\[\[([^\]\n|#]+)\]\]$/.exec(paragraph.textContent.trim());
+            if (!match) continue;
+            const target = match[1].trim();
+            const section = document.createElement('section');
+            paragraph.replaceWith(section);
+            if (ancestors.length > 8 || state.count >= 64 || state.remaining <= 0) {
+                section.textContent = target + ' (embed limit reached)';
+                continue;
+            }
+            const id = 'nested-document-' + ++state.count;
+            const result = await options.readNested({ parent: options.filePath, target });
+            if (result?.parentPath) ancestors[ancestors.length - 1] = result.parentPath;
+            if (!result?.success || ancestors.includes(result.path)) {
+                section.textContent = target + ' — ' + (result?.error || 'Circular document reference');
+                continue;
+            }
+            state.remaining -= result.content.length;
+            if (state.remaining < 0) {
+                section.textContent = target + ' (embed limit reached)';
+                continue;
+            }
+            const entry = { id, title: target, children: [] };
+            entries.push(entry);
+            section.id = id;
+            section.className = 'nested-document';
+            const childHtml = await renderToHtml(result.content, {
+                filePath: result.path,
+                baseDir: result.path.replace(/[/\\][^/\\]+$/, ''),
+                readNested: options.readNested, nestedState: state, ancestors, outline: entry.children
+            });
+            const title = document.createElement('header');
+            title.textContent = target;
+            section.append(title);
+            const child = document.createElement('template');
+            child.innerHTML = childHtml;
+            section.append(child.content);
+        }
+        if (options.outline) options.outline.push(...entries);
+        else if (entries.length) {
+            function list(items) {
+                return '<ul>' + items.map(item => '<li><a href="#' + item.id + '">' +
+                    escapeHtml(item.title) + '</a>' + (item.children.length ? list(item.children) : '') + '</li>').join('') + '</ul>';
+            }
+            const tree = document.createElement('details');
+            tree.open = true;
+            tree.innerHTML = '<summary>Nested documents</summary>' + list(entries);
+            template.content.prepend(tree);
+        }
+        return template.innerHTML;
+    }
+
     const renderToHtml = async (markdownContent, options = {}) => {
         const markedApi = getMarked();
         if (!markedApi?.parse) {
@@ -673,6 +732,10 @@ body.dark-mode .frontmatter-separator {
         // Render footnote references and section
         html = renderFootnotes(html, footnotes, markedApi);
 
+        if (options.readNested && html.includes('![[')) {
+            html = await renderNestedDocuments(html, options);
+        }
+
         if (typeof options.processInternalLinksHTML === 'function') {
             html = await options.processInternalLinksHTML(html);
         }
@@ -700,6 +763,7 @@ body.dark-mode .frontmatter-separator {
         processInternalLinksHTML = null,
         speakerNotesSink = null,
         previewZoom = window.previewZoom || null,
+        readNested = null,
         renderCitations = true
     } = {}) => {
         let html = await renderToHtml(markdownContent, {
@@ -708,6 +772,7 @@ body.dark-mode .frontmatter-separator {
             processAnnotations,
             processInternalLinksHTML,
             speakerNotesSink,
+            readNested,
             previewZoom
         });
 
@@ -765,6 +830,7 @@ body.dark-mode .frontmatter-separator {
             processInternalLinksHTML,
             speakerNotesSink,
             previewZoom,
+            readNested: window.electronAPI?.files?.readNestedMarkdown,
             renderCitations
         });
         const mountOptions = { baseDir, proseCache };

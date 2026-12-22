@@ -37,6 +37,81 @@ body:is(.dark-mode, .dark-theme, .techne-dark, [data-theme="dark"]) {
     --workspace-panel-shadow: 0 18px 56px rgba(0, 0, 0, 0.34), 0 3px 10px rgba(0, 0, 0, 0.2);
 }
 
+/* The shell and dialogs use the active Solarized palette, including native form controls. */
+body[data-techne-theme="solarized-dark"] {
+    color-scheme: dark;
+    --workspace-panel-surface: var(--techne-surface);
+    --workspace-panel-raised: var(--techne-bg);
+    --workspace-panel-subtle: var(--techne-surface);
+    --workspace-panel-hover: var(--techne-surface-elevated);
+    --workspace-panel-border: var(--techne-border-subtle);
+    --workspace-panel-ink: var(--techne-text);
+    --workspace-panel-muted: var(--techne-text-muted);
+    --workspace-panel-accent: var(--techne-accent);
+    --workspace-panel-accent-hover: var(--techne-accent-hover);
+    --workspace-panel-accent-soft: var(--techne-selection-bg);
+    --workspace-panel-on-accent: var(--techne-text-on-accent);
+    --workspace-panel-focus: var(--techne-focus-ring);
+    --workspace-panel-danger: var(--techne-error);
+    --surface-primary: var(--techne-surface);
+    --surface-secondary: var(--techne-bg);
+    --text-primary: var(--techne-text);
+    --primary-color: var(--techne-accent);
+    --editor-bg: var(--techne-bg);
+    --diff-added: #a3be65;
+    --diff-removed: #f19886;
+}
+
+body[data-techne-theme="solarized-dark"] :is(.git-diff-modal, .git-branch-picker, .folder-name-dialog, .command-autocomplete) {
+    background: var(--techne-surface);
+    color: var(--techne-text);
+    border: 1px solid var(--techne-border-subtle);
+    box-shadow: var(--workspace-panel-shadow);
+}
+
+body[data-techne-theme="solarized-dark"] :is(.git-diff-header, .git-hunk-header, .git-conflict-actions) {
+    color: var(--techne-text);
+    background: var(--techne-surface);
+    border-color: var(--techne-border-subtle);
+}
+
+body[data-techne-theme="solarized-dark"] :is(.git-diff-header, .git-conflict-actions, .git-branch-picker, .folder-name-dialog) :is(button, select, input:not([type="checkbox"]), textarea) {
+    color: var(--techne-text);
+    background-color: var(--techne-bg);
+    border: 1px solid var(--techne-border);
+    border-radius: 4px;
+    padding: 4px 8px;
+}
+
+body[data-techne-theme="solarized-dark"] :is(.git-diff-header, .git-conflict-actions, .folder-name-dialog) button:hover:enabled,
+body[data-techne-theme="solarized-dark"] :is(.git-branch-item, .git-commit-item, .git-tag-item, .git-remote-item):hover {
+    background-color: var(--techne-surface-elevated);
+}
+
+body[data-techne-theme="solarized-dark"] :is(.folder-name-header, .folder-name-field label, .command-option) {
+    color: var(--techne-text);
+}
+
+body[data-techne-theme="solarized-dark"] :is(.folder-name-dialog .primary, .git-diff-header [data-apply-merge]:enabled) {
+    color: var(--techne-text-on-accent);
+    background: var(--techne-accent);
+}
+
+body[data-techne-theme="solarized-dark"] .git-diff-header button:disabled {
+    color: var(--techne-text-muted);
+    opacity: .58;
+}
+
+body[data-techne-theme="solarized-dark"] .diff-line.diff-add {
+    color: var(--diff-added);
+    background: color-mix(in srgb, var(--diff-added) 12%, var(--techne-bg));
+}
+
+body[data-techne-theme="solarized-dark"] .diff-line.diff-del {
+    color: var(--diff-removed);
+    background: color-mix(in srgb, var(--diff-removed) 12%, var(--techne-bg));
+}
+
 /* Modal frames: a restrained surface and a clear title/content/action rhythm. */
 body :is(.modal-overlay, .app-confirm-overlay, .command-palette-overlay) {
     background: var(--workspace-panel-overlay) !important;

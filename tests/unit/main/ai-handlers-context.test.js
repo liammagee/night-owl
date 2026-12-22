@@ -34,6 +34,17 @@ describe('aiHandlers context helpers', () => {
     jest.dontMock('fs');
   });
 
+  test.each([
+    ['# Title', '---\nsummary: "New: sentence."\n---\n# Title'],
+    ['---\r\ntitle: A\r\n---\r\nBody', '---\r\ntitle: A\r\nsummary: "New: sentence."\r\n---\r\nBody'],
+    ['---\nsummary: old # keep\nother: yes\n---\nBody', '---\nsummary: "New: sentence." # keep\nother: yes\n---\nBody'],
+    ['---\nsummary: |\n  old\n  summary\nother: yes\n---\nBody', '---\nsummary: "New: sentence."\nother: yes\n---\nBody']
+  ])('edits only the summary in front matter', (source, expected) => {
+    aiHandlers.register({ appSettings: {}, tutorBridge: {} });
+    const edit = getRegisteredHandler('prepare-summary-metadata')(null, { source, sentence: 'New:\n sentence.' });
+    expect(source.slice(0, edit.start) + edit.text + source.slice(edit.end)).toBe(expected);
+  });
+
   test('get-current-file-content reads the live current file getter', async () => {
     let currentFilePath = '/workspace/notes/first.md';
 

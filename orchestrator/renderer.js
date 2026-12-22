@@ -5687,11 +5687,10 @@ async function generateThumbnailForFile(filePath) {
         z-index: 10000;
     `;
 
-    const isDarkMode = document.body.classList.contains('dark-mode');
-    const bgColor = isDarkMode ? '#2d2d2d' : 'white';
-    const textColor = isDarkMode ? '#e0e0e0' : '#333';
-    const borderColor = isDarkMode ? '#444' : '#ddd';
-    const labelColor = isDarkMode ? '#aaa' : '#666';
+    const bgColor = 'var(--surface)';
+    const textColor = 'var(--text-color)';
+    const borderColor = 'var(--border-color)';
+    const labelColor = 'var(--text-muted)';
 
     styleDialog.innerHTML = `
         <div style="background: ${bgColor}; color: ${textColor}; padding: 20px; border-radius: 8px; min-width: 380px; max-width: 450px; box-shadow: 0 4px 20px rgba(0,0,0,0.3);">
@@ -5705,7 +5704,7 @@ async function generateThumbnailForFile(filePath) {
                             padding: 8px 12px;
                             border: 1px solid ${borderColor};
                             border-radius: 4px;
-                            background: ${i === 0 ? (isDarkMode ? '#3a3a3a' : '#f0f0f0') : 'transparent'};
+                            background: ${i === 0 ? ('var(--selection-bg, var(--surface-hover))') : 'transparent'};
                             color: ${textColor};
                             cursor: pointer;
                             text-align: left;
@@ -5723,7 +5722,7 @@ async function generateThumbnailForFile(filePath) {
                             padding: 8px 12px;
                             border: 1px solid ${borderColor};
                             border-radius: 4px;
-                            background: ${i === 0 ? (isDarkMode ? '#3a3a3a' : '#f0f0f0') : 'transparent'};
+                            background: ${i === 0 ? ('var(--selection-bg, var(--surface-hover))') : 'transparent'};
                             color: ${textColor};
                             cursor: pointer;
                             text-align: left;
@@ -5741,7 +5740,7 @@ async function generateThumbnailForFile(filePath) {
                         padding: 8px 12px;
                         border: 1px solid ${borderColor};
                         border-radius: 4px;
-                        background: ${isDarkMode ? '#1e1e1e' : '#fff'};
+                        background: ${'var(--bg-color)'};
                         color: ${textColor};
                         font-size: 12px;
                     ">
@@ -5779,7 +5778,7 @@ async function generateThumbnailForFile(filePath) {
             styleDialog.querySelectorAll('.style-option-btn').forEach(b => {
                 b.style.background = 'transparent';
             });
-            btn.style.background = isDarkMode ? '#3a3a3a' : '#f0f0f0';
+            btn.style.background = 'var(--selection-bg, var(--surface-hover))';
             selectedStyle = btn.dataset.style;
         });
     });
@@ -5790,7 +5789,7 @@ async function generateThumbnailForFile(filePath) {
             styleDialog.querySelectorAll('.color-option-btn').forEach(b => {
                 b.style.background = 'transparent';
             });
-            btn.style.background = isDarkMode ? '#3a3a3a' : '#f0f0f0';
+            btn.style.background = 'var(--selection-bg, var(--surface-hover))';
             selectedColorMode = btn.dataset.color;
         });
     });
@@ -5914,11 +5913,10 @@ async function generateThumbnailsForFolder(folderPath) {
         z-index: 10000;
     `;
 
-    const isDarkMode = document.body.classList.contains('dark-mode');
-    const bgColor = isDarkMode ? '#2d2d2d' : 'white';
-    const textColor = isDarkMode ? '#e0e0e0' : '#333';
-    const borderColor = isDarkMode ? '#444' : '#ddd';
-    const labelColor = isDarkMode ? '#aaa' : '#666';
+    const bgColor = 'var(--surface)';
+    const textColor = 'var(--text-color)';
+    const borderColor = 'var(--border-color)';
+    const labelColor = 'var(--text-muted)';
     const folderName = folderPath.split('/').pop();
 
     styleDialog.innerHTML = `
@@ -5927,7 +5925,7 @@ async function generateThumbnailsForFolder(folderPath) {
             <p style="margin: 0 0 8px 0; font-size: 13px; color: ${labelColor};">
                 Synthesize all Markdown files into a single thumbnail for:
             </p>
-            <p style="margin: 0 0 16px 0; font-size: 12px; font-family: monospace; background: ${isDarkMode ? '#1a1a1a' : '#f5f5f5'}; padding: 6px 8px; border-radius: 4px; overflow: hidden; text-overflow: ellipsis;">
+            <p style="margin: 0 0 16px 0; font-size: 12px; font-family: monospace; background: ${'var(--bg-color)'}; padding: 6px 8px; border-radius: 4px; overflow: hidden; text-overflow: ellipsis;">
                 ${folderName}/
             </p>
 
@@ -5939,7 +5937,7 @@ async function generateThumbnailsForFolder(folderPath) {
                             padding: 8px 12px;
                             border: 1px solid ${borderColor};
                             border-radius: 4px;
-                            background: ${i === 0 ? (isDarkMode ? '#3a3a3a' : '#f0f0f0') : 'transparent'};
+                            background: ${i === 0 ? ('var(--selection-bg, var(--surface-hover))') : 'transparent'};
                             color: ${textColor};
                             cursor: pointer;
                             text-align: left;
@@ -5957,7 +5955,7 @@ async function generateThumbnailsForFolder(folderPath) {
                             padding: 8px 12px;
                             border: 1px solid ${borderColor};
                             border-radius: 4px;
-                            background: ${i === 0 ? (isDarkMode ? '#3a3a3a' : '#f0f0f0') : 'transparent'};
+                            background: ${i === 0 ? ('var(--selection-bg, var(--surface-hover))') : 'transparent'};
                             color: ${textColor};
                             cursor: pointer;
                             text-align: left;
@@ -5975,7 +5973,7 @@ async function generateThumbnailsForFolder(folderPath) {
                         padding: 8px 12px;
                         border: 1px solid ${borderColor};
                         border-radius: 4px;
-                        background: ${isDarkMode ? '#1e1e1e' : '#fff'};
+                        background: ${'var(--bg-color)'};
                         color: ${textColor};
                         font-size: 12px;
                     ">
@@ -6016,7 +6014,7 @@ async function generateThumbnailsForFolder(folderPath) {
             styleDialog.querySelectorAll('.style-option-btn').forEach(b => {
                 b.style.background = 'transparent';
             });
-            btn.style.background = isDarkMode ? '#3a3a3a' : '#f0f0f0';
+            btn.style.background = 'var(--selection-bg, var(--surface-hover))';
             selectedStyle = btn.dataset.style;
         });
     });
@@ -6027,7 +6025,7 @@ async function generateThumbnailsForFolder(folderPath) {
             styleDialog.querySelectorAll('.color-option-btn').forEach(b => {
                 b.style.background = 'transparent';
             });
-            btn.style.background = isDarkMode ? '#3a3a3a' : '#f0f0f0';
+            btn.style.background = 'var(--selection-bg, var(--surface-hover))';
             selectedColorMode = btn.dataset.color;
         });
     });
@@ -6144,10 +6142,9 @@ async function generateThumbnailForMultipleFiles(filePaths) {
         z-index: 10000;
     `;
 
-    const isDarkMode = document.body.classList.contains('dark-mode');
-    const bgColor = isDarkMode ? '#2d2d2d' : 'white';
-    const textColor = isDarkMode ? '#e0e0e0' : '#333';
-    const borderColor = isDarkMode ? '#444' : '#ddd';
+    const bgColor = 'var(--surface)';
+    const textColor = 'var(--text-color)';
+    const borderColor = 'var(--border-color)';
 
     // Get common directory for the output
     const commonDir = filePaths[0].substring(0, filePaths[0].lastIndexOf('/'));
@@ -6156,13 +6153,13 @@ async function generateThumbnailForMultipleFiles(filePaths) {
     styleDialog.innerHTML = `
         <div style="background: ${bgColor}; color: ${textColor}; padding: 20px; border-radius: 8px; min-width: 350px; box-shadow: 0 4px 20px rgba(0,0,0,0.3);">
             <h3 style="margin: 0 0 16px 0; font-size: 16px;">🎨 Generate Synthesized Thumbnail</h3>
-            <p style="margin: 0 0 8px 0; font-size: 13px; color: ${isDarkMode ? '#aaa' : '#666'};">
+            <p style="margin: 0 0 8px 0; font-size: 13px; color: ${'var(--text-muted)'};">
                 Combine ${filePaths.length} selected files into a single thumbnail:
             </p>
-            <p style="margin: 0 0 16px 0; font-size: 12px; font-family: monospace; background: ${isDarkMode ? '#1a1a1a' : '#f5f5f5'}; padding: 6px 8px; border-radius: 4px; max-height: 60px; overflow-y: auto;">
+            <p style="margin: 0 0 16px 0; font-size: 12px; font-family: monospace; background: ${'var(--bg-color)'}; padding: 6px 8px; border-radius: 4px; max-height: 60px; overflow-y: auto;">
                 ${filePaths.map(f => f.split('/').pop()).join(', ')}
             </p>
-            <p style="margin: 0 0 12px 0; font-size: 13px; color: ${isDarkMode ? '#aaa' : '#666'};">
+            <p style="margin: 0 0 12px 0; font-size: 13px; color: ${'var(--text-muted)'};">
                 Choose a style:
             </p>
             <div id="style-options" style="display: flex; flex-direction: column; gap: 8px;">
@@ -6171,7 +6168,7 @@ async function generateThumbnailForMultipleFiles(filePaths) {
                         padding: 10px 16px;
                         border: 1px solid ${borderColor};
                         border-radius: 4px;
-                        background: ${i === 0 ? (isDarkMode ? '#3a3a3a' : '#f0f0f0') : 'transparent'};
+                        background: ${i === 0 ? ('var(--selection-bg, var(--surface-hover))') : 'transparent'};
                         color: ${textColor};
                         cursor: pointer;
                         text-align: left;
@@ -6195,7 +6192,7 @@ async function generateThumbnailForMultipleFiles(filePaths) {
             styleDialog.querySelectorAll('.style-option-btn').forEach(b => {
                 b.style.background = 'transparent';
             });
-            btn.style.background = isDarkMode ? '#3a3a3a' : '#f0f0f0';
+            btn.style.background = 'var(--selection-bg, var(--surface-hover))';
             selectedStyle = btn.dataset.style;
         });
     });
@@ -9369,6 +9366,18 @@ showWholepartBtn.addEventListener('click', () => {
 
 // --- Source View Toggle ---
 if (previewSourceBtn) {
+    const returnToPreview = () => {
+        if (!getNightOwlUIState()?.preview?.sourceView) return;
+        previewSourceBtn.click();
+        previewSourceBtn.focus();
+    };
+    document.getElementById('preview-source-back')?.addEventListener('click', returnToPreview);
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !event.defaultPrevented &&
+            getNightOwlUIState()?.activeRightPane === 'preview' && getNightOwlUIState()?.preview?.sourceView) {
+            returnToPreview();
+        }
+    });
     previewSourceBtn.addEventListener('click', () => {
         const sourceView = !getNightOwlUIState()?.preview?.sourceView;
         if (sourceView) window.previewMicrofiche?.suspend?.();
@@ -11383,6 +11392,40 @@ function syncMovedPathWithOpenTabs(oldPath, newPath, isFolder = false) {
 
 window.syncMovedPathWithOpenTabs = syncMovedPathWithOpenTabs;
 
+let comparisonBasePath = null;
+
+async function comparisonText(filePath) {
+    if (previewRouter.classifyFilePath(filePath).isBinaryPreview) throw new Error('Choose two text files to compare.');
+    const split = window.splitEditor;
+    const splitModel = split?.getCurrentFilePath?.() === filePath ? split.getSecondEditor()?.getModel() : null;
+    const model = splitModel || window.tabManager?.tabs.get(filePath)?.model;
+    if (model && !model.isDisposed?.()) return model.getValue();
+    const result = await window.electronAPI.files.readFileContentOnly(filePath);
+    if (!result?.success) throw new Error(result?.error || 'Could not read the file.');
+    if (result.content.includes('\0')) throw new Error('Choose two text files to compare.');
+    return result.content;
+}
+
+async function applyFileComparison(filePath, expected, merged) {
+    let target = window.splitEditor?.getCurrentFilePath?.() === filePath
+        ? window.splitEditor.getSecondEditor() : null;
+    if (!target || target.getOption(monaco.editor.EditorOption.readOnly)) {
+        if (window.currentFilePath !== filePath) {
+            const result = await openFilePathInEditor(filePath, { source: 'file-comparison' });
+            if (result?.status !== 'committed') throw new Error('Could not open the merge destination.');
+        }
+        if (window.currentFilePath !== filePath) throw new Error('The destination changed. Reopen the comparison.');
+        target = window.editor;
+    }
+    const model = target?.getModel();
+    if (!model || target.getOption(monaco.editor.EditorOption.readOnly)) throw new Error('The destination is read-only.');
+    if (model.getValue() !== expected) throw new Error('The destination has changed. Reopen the comparison before merging.');
+    target.pushUndoStop();
+    const applied = target.executeEdits('merge-files', [{ range: model.getFullModelRange(), text: merged }]);
+    target.pushUndoStop();
+    if (!applied) throw new Error('The editor could not apply the merge.');
+}
+
 async function showFileContextMenu(event, filePath, isFolder, isWorkspaceFolderRoot = false) {
     // Remove any existing context menu
     const existingMenu = document.querySelector('.file-context-menu');
@@ -11490,6 +11533,10 @@ async function showFileContextMenu(event, filePath, isFolder, isWorkspaceFolderR
                 { label: 'Clear Selection', action: 'clear-selection' }
             );
 
+            if (fileCount === 2) {
+                menuItems.splice(1, 0, { label: 'Compare Selected Files', action: 'compare-files', paths: [...selectedFiles] });
+            }
+
             // Check if all selected are markdown files for thumbnail generation
             const allMarkdown = Array.from(selectedFiles).every(f => f.endsWith('.md'));
             if (allMarkdown) {
@@ -11503,6 +11550,11 @@ async function showFileContextMenu(event, filePath, isFolder, isWorkspaceFolderR
             menuItems.push(
                 { label: 'Open', action: 'open' },
                 { label: 'Open in Split Editor', action: 'open-in-split' },
+                { label: 'Select for Compare', action: 'select-for-compare' },
+                ...(comparisonBasePath && comparisonBasePath !== filePath ? [{
+                    label: 'Compare with ' + comparisonBasePath.split(/[/\\]/).pop(),
+                    action: 'compare-files', paths: [comparisonBasePath, filePath]
+                }] : []),
                 publishedMenuItem,
                 { label: 'Rename File', action: 'rename' },
                 { separator: true },
@@ -11529,11 +11581,10 @@ async function showFileContextMenu(event, filePath, isFolder, isWorkspaceFolderR
         }
     }
     
-    const isDarkMode = document.body.classList.contains('dark-mode');
-    const hoverBg = isDarkMode ? '#3c3c3c' : '#f0f0f0';
-    const normalBg = isDarkMode ? 'var(--surface, #252526)' : 'white';
-    const separatorColor = isDarkMode ? '#4a4a4a' : '#e0e0e0';
-    const borderColor = isDarkMode ? '#3c3c3c' : '#f0f0f0';
+    const hoverBg = 'var(--surface-hover)';
+    const normalBg = 'var(--surface)';
+    const separatorColor = 'var(--border-color)';
+    const borderColor = 'var(--border-color)';
 
     menuItems.forEach((item, index) => {
         // Handle separator items
@@ -11596,6 +11647,22 @@ async function handleFileContextMenuAction(action, filePath, isFolder, gitInfo =
             }
             break;
             
+        case 'select-for-compare':
+            comparisonBasePath = filePath;
+            showNotification('Select a second file and choose Compare with…', 'info');
+            break;
+
+        case 'compare-files':
+            try {
+                const [left, right] = menuItem.paths;
+                const [original, modified] = await Promise.all(menuItem.paths.map(comparisonText));
+                window.gitPanel.openDiffModal(right, original, modified, left, (expected, merged) =>
+                    applyFileComparison(right, expected, merged));
+            } catch (error) {
+                showNotification(error.message, 'error');
+            }
+            break;
+
         case 'open-in-split':
             if (!isFolder && window.splitEditor) {
                 window.splitEditor.openInSplit(filePath);
@@ -15255,12 +15322,11 @@ async function showGitPublishDialog(folderPath, gitInfo) {
         return null;
     }
     const escapeGitText = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-    const isDarkMode = document.body.classList.contains('dark-mode');
-    const bgColor = isDarkMode ? '#252526' : 'white';
-    const textColor = isDarkMode ? '#d4d4d4' : '#333';
-    const secondaryColor = isDarkMode ? '#9d9d9d' : '#666';
-    const borderColor = isDarkMode ? '#4a4a4a' : '#ddd';
-    const inputBg = isDarkMode ? '#3c3c3c' : 'white';
+    const bgColor = 'var(--surface)';
+    const textColor = 'var(--text-color)';
+    const secondaryColor = 'var(--text-muted)';
+    const borderColor = 'var(--border-color)';
+    const inputBg = 'var(--surface-variant)';
 
     // Fetch git status
     let changes = [];

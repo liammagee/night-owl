@@ -918,6 +918,9 @@ test('@required @microfiche long documents scan as a grid and return to focused 
   const initialBounds = await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds());
   await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(900, 700));
   await appPage.locator('.microfiche-frame').nth(6).click();
+  await expect(appPage.locator('#preview-content')).toHaveClass(/microfiche-active/);
+  await expect.poll(() => appPage.evaluate(() => window.previewMicrofiche.getViewState().fitMode)).toBe(false);
+  await appPage.getByRole('button', { name: 'Exit microfiche overview' }).click();
   await electronApp.evaluate(({ BrowserWindow }, bounds) => BrowserWindow.getAllWindows()[0].setBounds(bounds), initialBounds);
   await expect(appPage.locator('#preview-content')).not.toHaveClass(/microfiche-active/);
   await expect(appPage.locator('#preview-content')).toContainText('Section 7');

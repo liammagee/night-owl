@@ -60,6 +60,10 @@
     function applyMonacoTheme(isDark) {
         if (!window.monaco?.editor) return;
         try {
+            if (document.body.dataset.techneTheme === 'solarized-dark' && window.syncEditorThemeWithAppTheme) {
+                window.syncEditorThemeWithAppTheme();
+                return;
+            }
             const themeDef = buildMonacoTheme(isDark);
             window.monaco.editor.defineTheme('techne-custom', themeDef);
             window.monaco.editor.setTheme('techne-custom');

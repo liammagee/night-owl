@@ -125,7 +125,7 @@ describe('preview microfiche mode', () => {
     expect(content.textContent).toContain('Distinct final evidence');
   });
 
-  test('selecting a frame restores the live preview at its source section', () => {
+  test('selecting a frame keeps keyboard focus inside the reader until explicitly closed', () => {
     addLongDocument(preview);
     const controller = createController();
     controller.handlePreviewCommit({ filePath: '/workspace/long.md', renderer: 'markdown' });
@@ -134,8 +134,9 @@ describe('preview microfiche mode', () => {
 
     secondFrame.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
-    expect(controller.active).toBe(false);
-    expect(preview.querySelector('.microfiche-shell')).toBeNull();
+    expect(controller.active).toBe(true);
+    expect(document.activeElement).toBe(secondFrame);
+    controller.deactivate();
     expect(preview.querySelector('#heading-0')).not.toBeNull();
     expect(button.getAttribute('aria-pressed')).toBe('false');
     expect(scrollSync.disabled).toBe(false);
@@ -282,12 +283,13 @@ describe('preview microfiche mode', () => {
     expect(controller.active).toBe(true);
   });
 
-  test('stays unavailable for short and binary previews', () => {
+  test('offers a single frame for a short Markdown note and hides the button for binary previews', () => {
     preview.innerHTML = '<p>Short note.</p>';
     const controller = createController({ minTextLength: 1000, minBlockCount: 8 });
     controller.handlePreviewCommit({ filePath: '/workspace/short.md', renderer: 'markdown' });
-    expect(button.hidden).toBe(true);
-    expect(controller.activate()).toBe(false);
+    expect(button.hidden).toBe(false);
+    expect(controller.activate()).toBe(true);
+    expect(preview.querySelectorAll('.microfiche-frame')).toHaveLength(1);
 
     controller.prepareForFile({ path: '/workspace/deck.pptx', isPPTX: true, isBinaryPreview: true });
     expect(button.hidden).toBe(true);

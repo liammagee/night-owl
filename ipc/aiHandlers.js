@@ -806,6 +806,38 @@ Generate the heading and bullet points only, nothing else.`;
   // Document Summaries
   // ============================================================================
 
+  ipcMain.handle('prepare-summary-metadata', (_event, { source, sentence }) => {
+    const YAML = require('yaml');
+    const line = sentence.replace(/\s+/g, ' ').trim();
+    if (!line) throw new Error('The summary is empty.');
+    const value = JSON.stringify(line);
+    const newline = source.includes('\r\n') ? '\r\n' : '\n';
+    const field = 'summary: ' + value + newline;
+    const start = /^\uFEFF?---[ \t]*\r?\n/.exec(source);
+    if (!start) {
+      const offset = source.startsWith('\uFEFF') ? 1 : 0;
+      return { start: offset, end: offset, text: '---' + newline + field + '---' + newline };
+    }
+    const rest = source.slice(start[0].length);
+    const close = /^(?:---|\.\.\.)[ \t]*(?:\r?$)/m.exec(rest);
+    if (!close) throw new Error('Close the YAML front matter before adding a summary.');
+    const yaml = rest.slice(0, close.index);
+    const doc = YAML.parseDocument(yaml);
+    if (doc.errors.length || (doc.contents && !YAML.isMap(doc.contents))) throw new Error('Check the YAML front matter before adding a summary.');
+    const pair = doc.contents?.items.find(item => item.key?.value === 'summary');
+    if (!pair && !doc.contents?.flow) {
+      const offset = start[0].length + close.index;
+      return { start: offset, end: offset, text: field };
+    }
+    if (pair?.value && YAML.isScalar(pair.value) && pair.value.range) {
+      const [a, b] = pair.value.range;
+      return { start: start[0].length + a, end: start[0].length + b,
+        text: value + (/\n$/.test(yaml.slice(a, b)) ? newline : '') };
+    }
+    doc.set('summary', line);
+    return { start: start[0].length, end: start[0].length + close.index, text: doc.toString().replace(/\n/g, newline) };
+  });
+
   ipcMain.handle('generate-document-summaries', async (event, { content, filePath }) => {
     if (!aiAvailable()) {
       return { error: 'AI Service not configured. Please check server logs and API keys in .env file.' };

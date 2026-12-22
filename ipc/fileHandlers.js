@@ -1300,6 +1300,27 @@ function register(deps) {
     }
   });
 
+  // Resolve transclusions relative to the including file, within the open workspace.
+  ipcMain.handle('read-nested-markdown', async (_event, { parent, target }) => {
+    try {
+      if (!path.isAbsolute(parent) || typeof target !== 'string' || /^(?:[a-z]+:|[/\\])/i.test(target)) {
+        throw new Error('Expected a relative Markdown path');
+      }
+      const name = path.extname(target) ? target : target + '.md';
+      if (!/\.(?:md|markdown)$/i.test(name)) throw new Error('Expected a Markdown document');
+      const roots = await Promise.all(getWorkspaceWriteRoots().map(root => fs.realpath(root).catch(() => null)));
+      const child = await fs.realpath(path.resolve(path.dirname(parent), name));
+      if (!resolvePathWithinRoots(child, roots).success || !/\.(?:md|markdown)$/i.test(child)) {
+        throw new Error('Document is outside the workspace');
+      }
+      const stat = await fs.stat(child);
+      if (!stat.isFile() || stat.size > 1024 * 1024) throw new Error('Document is too large to embed');
+      return { success: true, path: child, parentPath: await fs.realpath(parent).catch(() => parent), content: await fs.readFile(child, 'utf8') };
+    } catch (error) {
+      return { success: false, error: error.code === 'ENOENT' ? 'Document not found' : error.message };
+    }
+  });
+
   // Read file content without updating current file (for file tree processing, etc.)
   ipcMain.handle('read-file-content-only', async (event, filePath) => {
     try {

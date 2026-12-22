@@ -86,6 +86,7 @@ const ALLOWED_INVOKE_CHANNELS = new Set([
   'feed:x-status',
   'fetch-url-title',
   'focus-main-window',
+  'prepare-summary-metadata',
   'generate-document-summaries',
   'generate-image',
   'generate-thumbnail',
@@ -191,6 +192,7 @@ const ALLOWED_INVOKE_CHANNELS = new Set([
   'pdf-research-save-annotations',
   'publishing-profile-inspect',
   'publishing-profile-run-stage',
+  'read-nested-markdown',
   'read-file',
   'read-file-content',
   'read-file-content-only',
@@ -242,15 +244,8 @@ const ALLOWED_INVOKE_CHANNELS = new Set([
   'test-ai-service',
   'trigger-export',
   'trigger-new-file',
-  'tts-check-availability',
-  'tts-credential-status',
-  'tts-delete-api-key',
-  'tts-generate-speech',
   'tts-get-settings',
-  'tts-get-voices',
-  'tts-set-api-key',
   'tts-test',
-  'tts-test-connection',
   'update-settings-category',
   'update-speaker-notes',
   'video-get-settings',
@@ -366,7 +361,7 @@ const PREFIX_CAPABILITIES = Object.freeze([
 const CAPABILITY_CHANNELS = Object.freeze({
   ai: new Set([
     'ai-chat', 'ai-chat-stream', 'ai-clear-conversation', 'ai-get-conversation-history',
-    'ai-restart-conversation', 'extract-notes-content', 'generate-document-summaries',
+    'ai-restart-conversation', 'extract-notes-content', 'generate-document-summaries', 'prepare-summary-metadata',
     'get-available-ai-providers', 'get-current-ai-config', 'get-default-ai-provider',
     'get-provider-models', 'get-tutor-core-status', 'grammar-check-text',
     'send-chat-message', 'send-chat-message-with-context', 'send-chat-message-with-options',
@@ -388,7 +383,7 @@ const CAPABILITY_CHANNELS = Object.freeze({
     'get-file-tree-signature', 'get-folder-contents', 'get-markdown-files',
     'list-directory-files', 'move-file', 'move-item', 'open-file', 'open-file-path',
     'perform-open-file', 'perform-save', 'perform-save-as', 'perform-save-with-path',
-    'read-file', 'read-file-content', 'read-file-content-only',
+    'read-nested-markdown', 'read-file', 'read-file-content', 'read-file-content-only',
     'read-frontmatter-only', 'refresh-file-tree', 'rename-item', 'request-file-tree',
     'save-file', 'set-current-file', 'write-file'
   ]),
@@ -584,16 +579,6 @@ const ARGUMENT_VALIDATORS = Object.freeze({
   },
   'static-site-generate': validateStaticPublicationRequest,
   'static-site-preview': validateStaticPublicationRequest,
-  'tts-set-api-key': (args) => {
-    const input = requireObject(args[0], 'credential');
-    requireString(input.apiKey, 'credential.apiKey', { nonEmpty: true, maxLength: 4096 });
-  },
-  'tts-test-connection': (args) => {
-    const input = args[0] == null ? {} : requireObject(args[0], 'request');
-    if (input.voice != null) requireString(input.voice, 'request.voice', { maxLength: 80 });
-    if (input.language != null) requireString(input.language, 'request.language', { maxLength: 20 });
-    if (input.region != null && !['global', 'eu'].includes(input.region)) throw new TypeError('request.region is invalid');
-  },
   'terminal-exec': (args) => {
     const input = requireObject(args[0], 'request');
     requireString(input.command, 'request.command', { nonEmpty: true, maxLength: 65536 });

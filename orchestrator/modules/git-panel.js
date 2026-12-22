@@ -439,7 +439,7 @@
     overlay.addEventListener('click', (e) => { if (e.target === overlay) closeDiffModal(); });
     document.getElementById('git-diff-close').addEventListener('click', closeDiffModal);
     const escHandler = (e) => {
-      if (e.key === 'Escape') { closeDiffModal(); document.removeEventListener('keydown', escHandler); }
+      if (e.key === 'Escape') closeDiffModal();
     };
     document.addEventListener('keydown', escHandler);
 
@@ -472,7 +472,7 @@
     });
   }
 
-  function openDiffModal(filePath, original, modified) {
+  function openDiffModal(filePath, original, modified, leftPath = null, applyMerge = null) {
     // Remove any existing overlay
     closeDiffModal();
 
@@ -483,7 +483,8 @@
     overlay.innerHTML = `
       <div class="git-diff-modal">
         <div class="git-diff-header">
-          <span>${escapeHtml(basename(filePath))} <span style="opacity:0.5; font-weight:normal; font-size:11px;">${escapeHtml(dirname(filePath))}</span></span>
+          <span>${leftPath ? escapeHtml(leftPath) + ' → ' + escapeHtml(filePath) :
+            escapeHtml(basename(filePath)) + ' <small>' + escapeHtml(dirname(filePath)) + '</small>'}</span>
           <div style="display:flex;gap:8px;align-items:center;">
             <label style="font-size:11px;font-weight:normal;display:flex;align-items:center;gap:4px;">
               <input type="checkbox" id="git-diff-inline-toggle"> Inline
@@ -491,6 +492,13 @@
             <button id="git-diff-close" style="background:none;border:none;font-size:18px;cursor:pointer;color:inherit;">✕</button>
           </div>
         </div>
+        ${applyMerge && window.monaco?.editor ? `
+          <div class="git-diff-header" aria-label="File merge controls">
+            <select aria-label="Difference to merge"></select>
+            <button type="button" data-take-left disabled>Take left change →</button>
+            <button type="button" data-apply-merge disabled>Apply to ${escapeHtml(basename(filePath))}</button>
+            <span role="status"></span>
+          </div>` : ''}
         <div class="git-diff-body" id="git-diff-editor-container"></div>
       </div>
     `;
@@ -507,6 +515,7 @@
       if (e.key === 'Escape') { closeDiffModal(); document.removeEventListener('keydown', escHandler); }
     };
     document.addEventListener('keydown', escHandler);
+    overlay._escHandler = escHandler;
 
     // Create diff editor using Monaco
     const container = document.getElementById('git-diff-editor-container');
@@ -525,6 +534,7 @@
 
       const diffEditor = window.monaco.editor.createDiffEditor(container, {
         readOnly: true,
+        ...(applyMerge ? { ignoreTrimWhitespace: false } : {}),
         renderSideBySide: true,
         automaticLayout: true,
         minimap: { enabled: false },
@@ -535,6 +545,10 @@
       });
 
       diffEditor.setModel({ original: originalModel, modified: modifiedModel });
+
+      if (applyMerge) {
+        setupFileMerge(overlay, diffEditor, originalModel, modifiedModel, applyMerge);
+      }
 
       // Inline toggle
       const inlineToggle = document.getElementById('git-diff-inline-toggle');
@@ -553,9 +567,66 @@
     }
   }
 
+  function setupFileMerge(overlay, diff, left, draft, applyMerge) {
+    const select = overlay.querySelector('select');
+    const take = overlay.querySelector('[data-take-left]');
+    const apply = overlay.querySelector('[data-apply-merge]');
+    const status = overlay.querySelector('[role="status"]');
+    const baseline = draft.getValue();
+    let changes = [];
+    let applying = false;
+
+    function refresh() {
+      const previous = select.selectedIndex;
+      changes = diff.getLineChanges() || [];
+      select.replaceChildren(...changes.map((change, index) => new Option(
+        `Change ${index + 1} · right line ${Math.max(1, change.modifiedStartLineNumber)}`, String(index)
+      )));
+      if (changes.length) select.selectedIndex = Math.max(0, Math.min(previous, changes.length - 1));
+      else select.add(new Option('No differences'));
+      select.disabled = take.disabled = applying || !changes.length;
+      apply.disabled = applying || draft.getValue() === baseline;
+    }
+    diff.onDidUpdateDiff(refresh);
+    refresh();
+    select.addEventListener('change', () => {
+      const change = changes[select.selectedIndex];
+      if (change) diff.getModifiedEditor().revealLineInCenter(Math.max(1, change.modifiedStartLineNumber));
+    });
+    take.addEventListener('click', () => {
+      const change = changes[select.selectedIndex];
+      if (!change || applying) return;
+      // Monaco represents an empty side with endLineNumber 0 and the preceding line as its start.
+      const { originalStartLineNumber: a, originalEndLineNumber: b,
+        modifiedStartLineNumber: c, modifiedEndLineNumber: d } = change;
+      const lines = draft.getLinesContent();
+      const start = d ? c - 1 : c;
+      const incoming = b ? left.getLinesContent().slice(a - 1, b) : [];
+      const merged = lines.slice(0, start).concat(incoming, lines.slice(d || start)).join(draft.getEOL());
+      take.disabled = select.disabled = true;
+      draft.pushEditOperations(null, [{ range: draft.getFullModelRange(), text: merged }], () => null);
+      status.textContent = 'Change ready to apply.';
+      apply.disabled = merged === baseline;
+    });
+    apply.addEventListener('click', async () => {
+      if (applying || draft.getValue() === baseline) return;
+      applying = true;
+      select.disabled = take.disabled = apply.disabled = true;
+      try {
+        await applyMerge(baseline, draft.getValue());
+        if (overlay.isConnected) closeDiffModal();
+      } catch (error) {
+        status.textContent = error.message;
+        applying = false;
+        refresh();
+      }
+    });
+  }
+
   function closeDiffModal() {
     const overlay = document.getElementById('git-diff-overlay');
     if (overlay) {
+      document.removeEventListener('keydown', overlay._escHandler);
       if (overlay._diffEditor) overlay._diffEditor.dispose();
       if (overlay._models) overlay._models.forEach(m => m.dispose());
       overlay.remove();
@@ -1793,6 +1864,7 @@
 
   // Expose public API
   window.gitPanel = {
+    openDiffModal,
     refresh,
     onFileSaved: debounce(() => {
       if (!operationPending && document.getElementById('git-pane')?.style.display !== 'none') refresh();

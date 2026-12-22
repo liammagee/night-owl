@@ -121,10 +121,6 @@ async function collectCapabilityHealth(options = {}) {
       : Promise.resolve(findTutorStubRuntime(options.tutorStub || {}))
   ]);
 
-  const environment = options.env || process.env;
-  const ttsConfigured = options.ttsConfigured == null
-    ? Boolean(environment.LEMONFOX_API_KEY)
-    : Boolean(options.ttsConfigured);
   const assistantCount = Number(codex.available) + Number(claude.available);
   const capabilities = [
     toolCapability({
@@ -172,12 +168,11 @@ async function collectCapabilityHealth(options = {}) {
     }),
     capability({
       id: 'tts', label: 'Text to speech',
-      status: ttsConfigured ? 'available' : 'unconfigured',
-      summary: ttsConfigured
-        ? 'Lemonfox speech is configured without exposing the credential.'
-        : 'Lemonfox is not configured; browser speech may still be available.',
-      setup: ttsConfigured ? null : { label: 'Configure speech', section: 'tts' },
-      alternatives: ['Browser Web Speech when supported'], checkedAt
+      status: options.browserSpeech ? 'available' : 'missing',
+      summary: options.browserSpeech
+        ? 'Presentations can read slides aloud using browser speech.'
+        : 'Browser speech is unavailable in this window.',
+      checkedAt
     }),
     capability({
       id: 'terminal-assistants', label: 'Terminal assistants',

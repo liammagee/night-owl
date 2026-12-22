@@ -48,13 +48,6 @@
         checkedAt: safeText(item.checkedAt || input.generatedAt || new Date().toISOString(), 80)
       }));
 
-    const browserSpeech = Boolean(root?.speechSynthesis && root?.SpeechSynthesisUtterance);
-    const speech = capabilities.find(item => item.id === 'tts');
-    if (speech && browserSpeech && speech.status === 'unconfigured') {
-      speech.status = 'degraded';
-      speech.summary = 'Browser speech is available; optional Lemonfox speech is not configured.';
-      if (!speech.alternatives.includes('Browser Web Speech')) speech.alternatives.unshift('Browser Web Speech');
-    }
 
     const counts = { available: 0, degraded: 0, missing: 0, unconfigured: 0 };
     capabilities.forEach(item => { counts[item.status] += 1; });
@@ -85,7 +78,7 @@
     if (inFlight) return inFlight;
     inFlight = (async () => {
       try {
-        const result = await root?.electronAPI?.capabilityHealth?.check?.();
+        const result = await root?.electronAPI?.capabilityHealth?.check?.(Boolean(root.speechSynthesis && root.SpeechSynthesisUtterance));
         snapshot = normalizeReport(result || { success: false, capabilities: [] });
       } catch (error) {
         snapshot = fallbackReport(error);

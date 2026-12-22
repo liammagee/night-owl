@@ -3,8 +3,8 @@
 class PreviewZoom {
     constructor() {
         this.isEnabled = false;
-        this.currentZoomLevel = 0; // 0: full text, 1: paragraph summary, 2: sentence summary
-        this.maxZoomLevel = 2;
+        this.currentZoomLevel = 0; // Full text, headings, paragraph summary, one-line essence
+        this.maxZoomLevel = 3;
         this.originalContent = null;
         this.summaryParagraph = null;
         this.summarySentence = null;
@@ -198,13 +198,13 @@ class PreviewZoom {
     }
 
     // Save summaries to cache (both in-memory and persistent)
-    cacheSummaries(filePath, content, summaryParagraph, summarySentence) {
+    cacheSummaries(filePath, content, summaryParagraph, summarySentence, aiGenerated = false) {
         const cacheEntry = {
             contentHash: this.generateContentHash(content),
             originalContent: content,
             summaries: {
                 paragraph: summaryParagraph,
-                sentence: summarySentence
+                sentence: summarySentence, aiGenerated
             },
             timestamp: Date.now()
         };
@@ -472,6 +472,7 @@ class PreviewZoom {
                             <div style="display: flex; flex-direction: column; align-items: center;">
                                 <div style="display: flex; justify-content: space-between; width: 120px; margin-bottom: 2px;">
                                     <span style="font-size: 9px; color: ${darkMode ? '#999' : '#666'};">Detail</span>
+                                    <span style="font-size: 9px;">Headings</span>
                                     <span style="font-size: 9px; color: ${darkMode ? '#999' : '#666'};">Summary</span>
                                     <span style="font-size: 9px; color: ${darkMode ? '#999' : '#666'};">Essence</span>
                                 </div>
@@ -490,6 +491,8 @@ class PreviewZoom {
                 
                 ${this.isEnabled ? `
                     <div style="display: flex; align-items: center; gap: 12px;">
+                        ${this.summaryCache.get(this.currentFilePath)?.summaries?.aiGenerated && this.summarySentence
+                            ? '<button type="button" id="preview-save-summary">Save summary to metadata</button>' : ''}
                         <button 
                             id="preview-regenerate-summaries" 
                             onclick="window.previewZoom.regenerateSummaries()" 
@@ -515,9 +518,33 @@ class PreviewZoom {
     }
 
     setupEventListeners() {
-        console.log('[PreviewZoom] 🔧 All controls now use inline handlers - no addEventListener needed');
+        this.controls?.querySelector('#preview-save-summary')?.addEventListener('click', () => this.saveSummaryMetadata());
         // All controls (checkboxes and buttons) now use inline onchange/onclick handlers
         // This prevents event listener loss when HTML is regenerated
+    }
+
+    async saveSummaryMetadata() {
+        const editor = window.editor;
+        const model = editor?.getModel();
+        const file = this.currentFilePath;
+        const summaries = this.summaryCache.get(file)?.summaries;
+        if (!model || window.currentFilePath !== file || !summaries?.aiGenerated || !summaries.sentence) return;
+        const version = model.getVersionId();
+        try {
+            const edit = await window.electronAPI.ai.prepareSummaryMetadata({ source: model.getValue(), sentence: summaries.sentence });
+            if (model !== editor.getModel() || model.getVersionId() !== version || window.currentFilePath !== file) return;
+            const start = model.getPositionAt(edit.start);
+            const end = model.getPositionAt(edit.end);
+            editor.pushUndoStop();
+            editor.executeEdits('summary-metadata', [{ range: {
+                startLineNumber: start.lineNumber, startColumn: start.column,
+                endLineNumber: end.lineNumber, endColumn: end.column
+            }, text: edit.text }]);
+            editor.pushUndoStop();
+            window.showNotification?.('Added the one-line summary to the document metadata.', 'success');
+        } catch (error) {
+            window.showNotification?.(error.message, 'error');
+        }
     }
 
     async onPreviewUpdate(filePath, htmlContent) {
@@ -592,6 +619,10 @@ class PreviewZoom {
             contentLength: this.originalContent?.length
         });
         
+        const requestFile = this.currentFilePath;
+        const requestHtml = this.originalContent;
+        const request = this.summaryRequest = Symbol();
+        const isCurrent = () => request === this.summaryRequest && requestFile === this.currentFilePath && requestHtml === this.originalContent;
         // Update UI to show loading state
         this.updateControlsContent();
         
@@ -661,13 +692,14 @@ class PreviewZoom {
                 error: summaryResult?.error
             });
 
+            if (!isCurrent()) return;
             if (summaryResult && summaryResult.success) {
                 this.summaryParagraph = summaryResult.paragraph;
                 this.summarySentence = summaryResult.sentence;
                 this.summariesGenerated = true;
                 
                 // Cache the summaries
-                this.cacheSummaries(this.currentFilePath, textContent, this.summaryParagraph, this.summarySentence);
+                this.cacheSummaries(this.currentFilePath, textContent, this.summaryParagraph, this.summarySentence, true);
                 
                 console.log('[PreviewZoom] ✅ AI summaries generated and cached successfully:', {
                     paragraphLength: this.summaryParagraph?.length,
@@ -694,6 +726,7 @@ class PreviewZoom {
                 }
             }
         } catch (error) {
+            if (!isCurrent()) return;
             console.error('[PreviewZoom] ❌ Error generating summaries:', error);
             // Fallback to simple text truncation
             if (!textContent) {
@@ -787,227 +820,48 @@ class PreviewZoom {
         
         console.log('[PreviewZoom] ✅ Transitioning to zoom level:', newLevel);
         this.currentZoomLevel = newLevel;
-        this.updatePreviewContentWithTransition();
+        this.updatePreviewContent();
         this.updateControlsContent();
     }
 
     updatePreviewContent() {
-        console.log('[PreviewZoom] 🖼️ Updating preview content:', {
-            currentZoomLevel: this.currentZoomLevel,
-            hasPreviewContent: !!document.getElementById('preview-content'),
-            hasOriginalContent: !!this.originalContent,
-            hasSummaryParagraph: !!this.summaryParagraph,
-            hasSummarySentence: !!this.summarySentence
-        });
-        
-        const previewContent = document.getElementById('preview-content');
-        if (!previewContent) {
-            console.error('[PreviewZoom] ❌ Preview content element not found');
+        const preview = document.getElementById('preview-content');
+        if (!preview || !this.originalContent || window.previewMicrofiche?.active) return;
+        if (this.currentZoomLevel === 0) {
+            this.setSafeHTML(preview, this.originalContent);
             return;
         }
-        
-        if (!this.originalContent) {
-            console.error('[PreviewZoom] ❌ No original content available');
-            return;
+        const panel = document.createElement('section');
+        panel.className = 'zoom-summary';
+        const title = document.createElement('h3');
+        panel.append(title);
+        if (this.currentZoomLevel === 1) {
+            title.textContent = 'Headings';
+            const original = document.createElement('template');
+            original.innerHTML = this.originalContent;
+            const list = document.createElement('ul');
+            for (const heading of original.content.querySelectorAll('h1,h2,h3,h4,h5,h6')) {
+                const item = document.createElement('li');
+                item.textContent = heading.textContent;
+                list.append(item);
+            }
+            if (list.children.length) panel.append(list);
+            else panel.append('This document has no headings.');
+        } else {
+            const sentence = this.currentZoomLevel === 3;
+            title.textContent = sentence ? 'Essence' : 'Summary';
+            const text = document.createElement('p');
+            text.textContent = (sentence ? this.summarySentence : this.summaryParagraph) || 'Generating summary…';
+            panel.append(text);
         }
-
-        let contentToShow = '';
-        let contentType = '';
-        
-        switch(this.currentZoomLevel) {
-            case 0: // Full text
-                contentToShow = this.originalContent;
-                contentType = 'Full text';
-                break;
-            case 1: // Paragraph summary
-                if (this.summaryParagraph) {
-                    contentToShow = `<div class="zoom-summary zoom-paragraph"><h3>Summary</h3><p>${this.summaryParagraph}</p></div>`;
-                    contentType = 'Paragraph summary';
-                } else {
-                    contentToShow = '<div class="zoom-summary"><p class="loading-ellipsis">Generating summary</p></div>';
-                    contentType = 'Generating paragraph summary';
-                }
-                break;
-            case 2: // Sentence summary
-                if (this.summarySentence) {
-                    contentToShow = `<div class="zoom-summary zoom-sentence"><h3>Essence</h3><p><strong>${this.summarySentence}</strong></p></div>`;
-                    contentType = 'Sentence summary';
-                } else {
-                    contentToShow = '<div class="zoom-summary"><p class="loading-ellipsis">Generating summary</p></div>';
-                    contentType = 'Generating sentence summary';
-                }
-                break;
-        }
-        
-        console.log('[PreviewZoom] 📝 Switching to:', contentType);
-
-        // Add smooth transition
-        previewContent.style.transition = 'opacity 0.3s ease';
-        previewContent.style.opacity = '0';
-        
-        setTimeout(() => {
-            this.setSafeHTML(previewContent, contentToShow);
-            previewContent.style.opacity = '1';
-            console.log('[PreviewZoom] ✅ Content updated successfully');
-        }, 150);
-    }
-    
-    updatePreviewContentWithTransition() {
-        console.log('[PreviewZoom] 🎭 Updating preview content with ghost transition');
-        
-        const previewContent = document.getElementById('preview-content');
-        if (!previewContent) {
-            console.error('[PreviewZoom] ❌ Preview content element not found');
-            return;
-        }
-        
-        if (!this.originalContent) {
-            console.error('[PreviewZoom] ❌ No original content available');
-            return;
-        }
-
-        let contentToShow = '';
-        let contentType = '';
-        
-        switch(this.currentZoomLevel) {
-            case 0: // Full text
-                contentToShow = this.originalContent;
-                contentType = 'Full text';
-                break;
-            case 1: // Paragraph summary
-                if (this.summaryParagraph) {
-                    contentToShow = `<div class="zoom-summary zoom-paragraph"><h3>Summary</h3><p>${this.summaryParagraph}</p></div>`;
-                    contentType = '3-paragraph summary';
-                } else {
-                    contentToShow = '<div class="zoom-summary"><p class="loading-ellipsis">Generating summary</p></div>';
-                    contentType = 'Generating paragraph summary';
-                }
-                break;
-            case 2: // Sentence summary
-                if (this.summarySentence) {
-                    contentToShow = `<div class="zoom-summary zoom-sentence"><h3>Essence</h3><p><strong>${this.summarySentence}</strong></p></div>`;
-                    contentType = 'Sentence summary';
-                } else {
-                    contentToShow = '<div class="zoom-summary"><p class="loading-ellipsis">Generating summary</p></div>';
-                    contentType = 'Generating sentence summary';
-                }
-                break;
-        }
-        
-        console.log('[PreviewZoom] 🎬 Transitioning to:', contentType);
-
-        // Create a ghost overlay transition effect
-        const currentContent = previewContent.innerHTML;
-        
-        // Get current scroll position to preserve it
-        const scrollTop = previewContent.scrollTop;
-        
-        // Get computed styles to preserve exact layout
-        const computedStyles = window.getComputedStyle(previewContent);
-        
-        // Create ghost element that overlays the current content
-        const ghostDiv = document.createElement('div');
-        ghostDiv.className = 'transition-ghost';
-        this.setSafeHTML(ghostDiv, currentContent);
-        ghostDiv.style.cssText = `
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            width: 100%;
-            height: auto;
-            min-height: 100%;
-            opacity: 1;
-            transition: opacity 1.5s ease-out, filter 1.5s ease-out;
-            z-index: 10;
-            pointer-events: none;
-            background: ${document.body.classList.contains('dark-mode') ? '#1e1e1e' : 'white'};
-            padding: ${computedStyles.padding};
-            margin: 0;
-            font-family: ${computedStyles.fontFamily};
-            font-size: ${computedStyles.fontSize};
-            line-height: ${computedStyles.lineHeight};
-            text-align: ${computedStyles.textAlign};
-            overflow: hidden;
-        `;
-        
-        // Make container relative and add ghost overlay
-        previewContent.style.position = 'relative';
-        previewContent.appendChild(ghostDiv);
-        
-        // Start transition immediately
-        requestAnimationFrame(() => {
-            // Update the underlying content (hidden by ghost)
-            this.setSafeHTML(previewContent, contentToShow);
-            previewContent.style.position = 'relative';
-            
-            // Force the underlying content to have exactly the same layout as ghost
-            // This prevents any recalculation jumps
-            const tempComputedStyles = window.getComputedStyle(previewContent);
-            previewContent.style.padding = computedStyles.padding;
-            previewContent.style.margin = computedStyles.margin;
-            previewContent.style.textAlign = computedStyles.textAlign;
-            previewContent.style.fontSize = computedStyles.fontSize;
-            previewContent.style.lineHeight = computedStyles.lineHeight;
-            previewContent.style.fontFamily = computedStyles.fontFamily;
-            
-            previewContent.appendChild(ghostDiv); // Re-add ghost after content change
-            previewContent.scrollTop = scrollTop; // Restore scroll
-            
-            // Start ghost fade after a brief moment
-            requestAnimationFrame(() => {
-                ghostDiv.style.opacity = '0';
-                ghostDiv.style.filter = 'blur(1px)';
-                ghostDiv.style.transition = 'opacity 2s ease-out, filter 2s ease-out';
-            });
-            
-            // Instead of removing the ghost, make it permanently invisible
-            // This prevents any layout recalculation in Electron
-            setTimeout(() => {
-                if (ghostDiv && ghostDiv.parentNode) {
-                    // Don't remove - just make it completely inert
-                    ghostDiv.style.opacity = '0';
-                    ghostDiv.style.visibility = 'hidden';
-                    ghostDiv.style.pointerEvents = 'none';
-                    ghostDiv.style.position = 'absolute';
-                    ghostDiv.style.zIndex = '-1';
-                    ghostDiv.setAttribute('aria-hidden', 'true');
-                    
-                    // Mark it for potential cleanup much later
-                    ghostDiv.classList.add('ghost-cleanup');
-                }
-                
-                console.log('[PreviewZoom] ✨ Ghost transition complete - ghost kept invisible');
-            }, 2500);
-            
-            // Optional cleanup of accumulated ghosts (but only when safe)
-            setTimeout(() => {
-                const oldGhosts = previewContent.querySelectorAll('.ghost-cleanup');
-                if (oldGhosts.length > 3) { // Only clean if we have many accumulated
-                    oldGhosts.forEach((ghost, index) => {
-                        if (index < oldGhosts.length - 2) { // Keep the 2 most recent
-                            ghost.remove();
-                        }
-                    });
-                }
-            }, 10000); // Much later cleanup
-        });
+        preview.replaceChildren(panel);
+        preview.scrollTop = 0;
     }
 
     resetToOriginal() {
-        const previewContent = document.getElementById('preview-content');
-        if (!previewContent || !this.originalContent) return;
-
         this.currentZoomLevel = 0;
-        previewContent.style.transition = 'opacity 0.3s ease';
-        previewContent.style.opacity = '0';
-        
-        setTimeout(() => {
-            this.setSafeHTML(previewContent, this.originalContent);
-            previewContent.style.opacity = '1';
-        }, 150);
+        this.updatePreviewContent();
     }
-
 
     destroy() {
         if (this.controls) {

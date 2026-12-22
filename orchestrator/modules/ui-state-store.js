@@ -299,7 +299,14 @@
 
     const sourceView = state.preview.sourceView && !state.structuredRecord.active;
     toggleClass(documentRef, 'preview-source-btn', 'active', sourceView);
-    documentRef.getElementById('preview-source-btn')?.setAttribute('aria-pressed', String(sourceView));
+    const sourceButton = documentRef.getElementById('preview-source-btn');
+    if (sourceButton) {
+      const label = sourceView ? 'Back to preview (Esc)' : 'Toggle Source View';
+      sourceButton.title = label;
+      sourceButton.dataset.tooltip = label;
+      sourceButton.setAttribute('aria-label', label);
+      sourceButton.setAttribute('aria-pressed', String(sourceView));
+    }
     toggleClass(documentRef, 'preview-content', 'nightowl-ui-hidden', sourceView || state.structuredRecord.active);
     toggleClass(documentRef, 'preview-source', 'nightowl-ui-hidden', !sourceView);
     toggleClass(documentRef, 'preview-source-toolbar', 'nightowl-ui-hidden', !sourceView);

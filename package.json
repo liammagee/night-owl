@@ -91,7 +91,8 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "sqlite3": "^6.0.1",
-    "write-good": "^1.0.8"
+    "write-good": "^1.0.8",
+    "yaml": "2.9.0"
   },
   "devDependencies": {
     "@babel/cli": "^7.28.3",
@@ -116,7 +117,7 @@
   "build": {
     "appId": "com.machinespirits.nightowl",
     "productName": "NightOwl",
-    "copyright": "Copyright \u00a9 2024-2025 Liam Magee",
+    "copyright": "Copyright © 2024-2025 Liam Magee",
     "directories": {
       "output": "dist"
     },

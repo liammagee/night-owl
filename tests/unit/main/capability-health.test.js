@@ -33,7 +33,8 @@ describe('capability health service', () => {
       execFile,
       tutorBridge,
       tutorStubProbe: () => ({ available: true }),
-      env: { LEMONFOX_API_KEY: secret, HOME: '/Users/private-person' },
+      browserSpeech: true,
+      env: { PRIVATE_VALUE: secret, HOME: '/Users/private-person' },
       now: () => Date.parse('2026-08-09T00:00:00.000Z')
     });
 
@@ -72,10 +73,10 @@ describe('capability health service', () => {
     expect(byId.docling).toMatchObject({ status: 'degraded', alternatives: expect.any(Array) });
     expect(byId.latex).toMatchObject({ status: 'degraded' });
     expect(byId.ai).toMatchObject({ status: 'unconfigured', setup: { section: 'ai' } });
-    expect(byId.tts).toMatchObject({ status: 'unconfigured', setup: { section: 'tts' } });
+    expect(byId.tts).toMatchObject({ status: 'missing' });
     expect(byId['terminal-assistants']).toMatchObject({ status: 'unconfigured' });
     expect(byId['tutor-stub']).toMatchObject({ status: 'unconfigured', setup: { section: 'ai' } });
-    expect(report.summary.counts).toEqual({ available: 0, degraded: 2, missing: 2, unconfigured: 4 });
+    expect(report.summary.counts).toEqual({ available: 0, degraded: 2, missing: 3, unconfigured: 3 });
   });
 
   test('summarizes the worst state and complete status counts', () => {
